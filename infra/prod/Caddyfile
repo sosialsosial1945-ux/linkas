@@ -1,0 +1,30 @@
+# Reverse proxy produksi LinkKas (docs/09 bagian 1.2)
+# - HTTPS otomatis Let's Encrypt (TLS 1.2+)
+# - Menyembunyikan header Server
+# - Membatasi ukuran body request (6 MB untuk foto nota <= 5 MB + overhead)
+# - Mengirim X-Forwarded-For bersih untuk rate limiter (TRUST_PROXY=true)
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	tls {
+		protocols tls1.2 tls1.3
+	}
+
+	request_body {
+		max_size 6MB
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	reverse_proxy app:3000 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+}

@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinkKas — Pencatatan Transaksi & Keuntungan Multi-Gerai BRILink</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("linkkas-color-scheme");
+      document.querySelector('meta[name="color-scheme"]').content =
+        savedScheme === "light" || savedScheme === "dark" ? savedScheme : "light dark";
+    } catch {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Spline+Sans+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Accessible live region fallback for toast announcements -->
+  <p class="sr-only" id="live-region-label">Notifikasi sistem LinkKas</p>
+  <div id="aria-live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Toast stack region (popover="manual" items inserted here) -->
+  <div id="toast-region" class="toast-region" role="region" aria-label="Notifikasi"></div>
+
+  <!-- =========================================================
+       VIEW 1: SINGLE-ENTRY LOGIN (SCR-01)
+       ========================================================= -->
+  <section id="view-login" class="app-view" aria-labelledby="login-heading">
+    <div class="login-stage">
+      <div class="login-top-bar">
+        <button type="button" class="chip-btn" data-action="toggle-kb-sim" aria-pressed="false">Simulasi Keyboard HP</button>
+        <button type="button" class="icon-btn theme-toggle-btn" data-action="toggle-theme" aria-label="Ganti tema tampilan">
+          <span class="theme-opt theme-opt-to-dark">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span class="sr-only">Aktifkan mode gelap</span>
+          </span>
+          <span class="theme-opt theme-opt-to-light">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <span class="sr-only">Aktifkan mode terang</span>
+          </span>
+        </button>
+      </div>
+
+      <main class="login-shell">
+        <div class="login-brand">
+          <div class="brand-lockup">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="9" fill="currentColor"/>
+                <path d="M9 10.5h7.5a3.5 3.5 0 0 1 0 7H11" stroke="#FAF6EF" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M14.5 14.5H23a3.5 3.5 0 0 1 0 7H15.5" stroke="#E89D54" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="10.5" cy="21.5" r="2.2" fill="#FAF6EF"/>
+              </svg>
+            </span>
+            <div class="brand-copy">
+              <span class="brand-name">LinkKas</span>
+              <span class="brand-tag">Pencatatan Multi-Gerai BRILink</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface-card login-card">
+          <div class="login-card-head">
+            <div class="login-card-copy">
+              <h1 id="login-heading" tabindex="-1">Masuk ke LinkKas</h1>
+              <p class="muted-text">Satu pintu masuk untuk Owner dan pegawai gerai.</p>
+            </div>
+            <div class="mascot-badge mascot-sm">
+              <img src="../illustrations/mascot-sliced/verifikasi-pin.webp" alt="Ilustrasi verifikasi PIN keamanan LinkKas" width="68" height="68">
+            </div>
+          </div>
+
+          <form id="login-form" class="stack-md" novalidate>
+            <div class="field-group">
+              <label for="login-code" class="field-label">Kode pengguna</label>
+              <input id="login-code" name="userCode" type="text" class="text-input" placeholder="Masukkan kode Anda (mis. OWN-01 atau PEG-G1-01)" autocomplete="username">
+            </div>
+
+            <div class="field-group">
+              <label for="login-pin" class="field-label">PIN atau kata sandi</label>
+              <div class="input-with-action">
+                <input id="login-pin" name="pin" type="password" class="text-input" placeholder="Masukkan PIN atau kata sandi Anda" autocomplete="current-password">
+                <button type="button" class="input-trailing-btn" id="toggle-pin-btn" aria-label="Tampilkan PIN atau kata sandi" aria-pressed="false">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <p id="login-error" class="inline-error" role="alert" hidden></p>
+
+            <button type="submit" class="btn btn-primary btn-block">Masuk</button>
+          </form>
+
+          <p class="login-helper">
+            Lupa kode pengguna atau PIN?
+            <button type="button" class="text-link-btn" data-action="open-forgot-help">Hubungi Owner</button>
+          </p>
+        </div>
+
+        <div class="demo-entry-block">
+          <div class="demo-entry-head">
+            <span class="demo-entry-title">Masuk cepat (Simulasi)</span>
+            <span class="demo-entry-meta">Data 6 gerai siap pakai</span>
+          </div>
+          <div class="demo-entry-grid">
+            <button type="button" class="demo-role-card" data-demo-login="STAFF">
+              <span class="demo-role-name">Pegawai · Gerai 1</span>
+              <span class="demo-role-sub">Mobile · PEG-G1-01</span>
+            </button>
+            <button type="button" class="demo-role-card" data-demo-login="OWNER">
+              <span class="demo-role-name">Owner · 6 Gerai</span>
+              <span class="demo-role-sub">Desktop & Mobile · OWN-01</span>
+            </button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 2: PORTAL PEGAWAI (MOBILE-FIRST, SCR-02 s.d. SCR-05)
+       ========================================================= -->
+  <section id="view-staff" class="app-view" hidden aria-labelledby="staff-view-heading">
+    <!-- Subtle desktop helper bar so Owner/reviewer can jump back or switch width cleanly -->
+    <div class="staff-desktop-bar">
+      <div class="staff-desktop-bar-inner">
+        <span class="bar-label">Pratinjau Portal Pegawai · Gerai 1 (Pasar Baru)</span>
+        <div class="bar-actions">
+          <button type="button" class="chip-btn" data-action="toggle-kb-sim" aria-pressed="false">Simulasi Keyboard HP</button>
+          <button type="button" class="chip-btn" data-action="switch-to-owner">Buka Portal Owner</button>
+          <button type="button" class="chip-btn" data-action="open-design-pillars">4 Pilar UI</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="staff-device-stage">
+      <div class="staff-app-shell">
+        <!-- Sticky Mobile Header -->
+        <header class="staff-header">
+            <div class="staff-header-id">
+            <span class="brand-mark brand-mark-sm" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="9" fill="currentColor"/>
+                <path d="M9 10.5h7.5a3.5 3.5 0 0 1 0 7H11" stroke="#FAF6EF" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M14.5 14.5H23a3.5 3.5 0 0 1 0 7H15.5" stroke="#E89D54" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="10.5" cy="21.5" r="2.2" fill="#FAF6EF"/>
+              </svg>
+            </span>
+            <div class="staff-id-text">
+              <div class="staff-user-name" id="staff-header-title">Siti Nurhaliza Rahmawati Putri</div>
+              <div class="staff-user-meta" id="staff-header-sub">
+                <span class="meta-outlet">Gerai 1 · Pasar Baru</span>
+                <span class="id-code-keep mono">PEG-G1-01</span>
+              </div>
+            </div>
+          </div>
+          <div class="staff-header-actions">
+            <button type="button" class="icon-btn theme-toggle-btn" data-action="toggle-theme" aria-label="Ganti tema tampilan">
+              <span class="theme-opt theme-opt-to-dark">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                <span class="sr-only">Aktifkan mode gelap</span>
+              </span>
+              <span class="theme-opt theme-opt-to-light">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                <span class="sr-only">Aktifkan mode terang</span>
+              </span>
+            </button>
+            <button type="button" class="icon-btn" data-action="confirm-logout" aria-label="Keluar dari akun">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <h1 id="staff-view-heading" class="sr-only" tabindex="-1">Portal Pegawai LinkKas</h1>
+
+        <!-- Staff Screen Container -->
+        <main class="staff-content" id="staff-content">
+          <!-- SCR-02: BERANDA KASIR -->
+          <div id="staff-tab-home" class="staff-screen">
+            <div id="staff-hold-banner" class="hold-banner" hidden></div>
+
+            <article class="surface-card staff-hero-card">
+              <div class="staff-hero-top">
+                <span class="status-text-success">Shift aktif · 28 Nov 2026</span>
+                <span class="mono-meta" id="staff-hero-trx-count">0 transaksi</span>
+              </div>
+              <div class="staff-hero-body">
+                <div class="staff-hero-copy">
+                  <h2>Catat transaksi pelanggan</h2>
+                  <p class="muted-text">Pilih layanan di bawah atau ulangi transaksi terakhir dalam satu ketukan.</p>
+                </div>
+                <div class="mascot-badge mascot-md">
+                  <img src="../illustrations/mascot-sliced/catat-transaksi.webp" alt="Ilustrasi pegawai mencatat transaksi bersama maskot EDC" width="84" height="84">
+                </div>
+              </div>
+              <div class="stack-sm">
+                <button type="button" class="btn btn-primary btn-block" data-action="staff-open-quick-form">Catat Transaksi Baru</button>
+                <button type="button" class="btn btn-secondary btn-block" id="staff-repeat-btn" data-action="staff-repeat-last">Ulangi Transaksi Terakhir</button>
+              </div>
+            </article>
+
+            <div class="staff-mini-grid">
+              <button type="button" class="surface-card staff-mini-card" data-staff-nav="history">
+                <div class="mini-card-head">
+                  <span>Total kas aktif</span>
+                  <span class="chevron" aria-hidden="true">&rsaquo;</span>
+                </div>
+                <div class="mini-card-val mono" id="staff-kpi-cash">Rp0</div>
+              </button>
+              <button type="button" class="surface-card staff-mini-card" data-staff-nav="history">
+                <div class="mini-card-head">
+                  <span>Keuntungan gerai</span>
+                  <span class="chevron" aria-hidden="true">&rsaquo;</span>
+                </div>
+                <div class="mini-card-val mono text-emerald" id="staff-kpi-profit">Rp0</div>
+              </button>
+            </div>
+
+            <div class="section-block">
+              <div class="section-head">
+                <h3>Produk favorit</h3>
+                <span class="muted-small">Ketuk untuk catat cepat</span>
+              </div>
+              <div class="product-grid" id="staff-product-grid"></div>
+            </div>
+
+            <div class="section-block">
+              <div class="section-head">
+                <h3>Transaksi terbaru</h3>
+                <button type="button" class="text-link-btn" data-staff-nav="history">Lihat semua</button>
+              </div>
+              <div class="surface-card list-card" id="staff-recent-list"></div>
+            </div>
+          </div>
+
+          <!-- SCR-03: FORM TRANSAKSI CEPAT -->
+          <div id="staff-tab-form" class="staff-screen" hidden>
+            <div class="subscreen-head">
+              <button type="button" class="icon-btn" data-staff-nav="home" aria-label="Kembali ke beranda">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <div>
+                <h2 id="form-screen-title">Catat transaksi</h2>
+                <p class="muted-small">Angka keuntungan terisi otomatis sesuai tabel tarif.</p>
+              </div>
+            </div>
+
+            <div class="surface-card helper-strip">
+              <div class="mascot-badge mascot-sm">
+                <img id="form-mascot-img" src="../illustrations/mascot-sliced/tarik-tunai.webp" alt="Ilustrasi layanan transaksi BRILink" width="60" height="60">
+              </div>
+              <div class="helper-strip-copy">
+                <strong id="form-product-name">Tarik Tunai</strong>
+                <p class="muted-small">Pilih perangkat EDC atau BRILink Mobile, lalu masukkan nominal pokok transaksi.</p>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="form-product-select">Layanan</label>
+              <select id="form-product-select" class="text-input"></select>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Perangkat transaksi</span>
+              <div class="segmented-control" data-segmented="channel">
+                <div class="segmented-indicator" aria-hidden="true"></div>
+                <button type="button" class="segmented-btn is-active" data-channel="EDC_FISIK" aria-pressed="true">EDC Fisik</button>
+                <button type="button" class="segmented-btn" data-channel="BRILINK_MOBILE" aria-pressed="false">BRILink Mobile</button>
+              </div>
+            </div>
+
+            <div class="surface-card nominal-card">
+              <div class="nominal-header">
+                <span class="field-label">Nominal transaksi</span>
+                <button type="button" class="text-link-btn" data-action="keypad-clear">Bersihkan</button>
+              </div>
+              <div class="nominal-display mono" id="form-nominal-display">Rp0</div>
+              <p id="form-nominal-error" class="inline-error" role="alert" hidden></p>
+
+              <div class="quick-chip-row" aria-label="Nominal populer">
+                <button type="button" class="quick-chip" data-quick-amount="50000">Rp50 rb</button>
+                <button type="button" class="quick-chip" data-quick-amount="100000">Rp100 rb</button>
+                <button type="button" class="quick-chip" data-quick-amount="500000">Rp500 rb</button>
+                <button type="button" class="quick-chip" data-quick-amount="1000000">Rp1 jt</button>
+              </div>
+
+              <div class="keypad-grid" role="group" aria-label="Papan angka cepat">
+                <button type="button" class="key-btn" data-key="1">1</button>
+                <button type="button" class="key-btn" data-key="2">2</button>
+                <button type="button" class="key-btn" data-key="3">3</button>
+                <button type="button" class="key-btn" data-key="4">4</button>
+                <button type="button" class="key-btn" data-key="5">5</button>
+                <button type="button" class="key-btn" data-key="6">6</button>
+                <button type="button" class="key-btn" data-key="7">7</button>
+                <button type="button" class="key-btn" data-key="8">8</button>
+                <button type="button" class="key-btn" data-key="9">9</button>
+                <button type="button" class="key-btn key-accent" data-key="000">000</button>
+                <button type="button" class="key-btn" data-key="0">0</button>
+                <button type="button" class="key-btn key-muted" data-key="BACK" aria-label="Hapus satu digit">&larr;</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="inline-field-head">
+                <label class="field-label" for="form-profit-input">Keuntungan gerai (otomatis)</label>
+                <span class="muted-small mono" id="form-cost-note">Biaya bank: Rp0</span>
+              </div>
+              <input id="form-profit-input" type="number" inputmode="numeric" class="text-input mono" min="0" step="500" value="0">
+            </div>
+
+            <fieldset class="field-group radio-fieldset">
+              <legend class="field-label">Metode pembayaran (pilih satu)</legend>
+              <div class="radio-tile-grid" id="form-payment-grid">
+                <label class="radio-tile is-selected">
+                  <input type="radio" name="paymentMethod" value="CASH" checked class="sr-only">
+                  <span class="radio-dot" aria-hidden="true"></span>
+                  <span class="radio-tile-copy">
+                    <strong>Cash</strong>
+                    <span class="radio-tile-sub">Tunai laci</span>
+                  </span>
+                </label>
+                <label class="radio-tile">
+                  <input type="radio" name="paymentMethod" value="TRANSFER" class="sr-only">
+                  <span class="radio-dot" aria-hidden="true"></span>
+                  <span class="radio-tile-copy">
+                    <strong>Transfer</strong>
+                    <span class="radio-tile-sub">Rekening gerai</span>
+                  </span>
+                </label>
+                <label class="radio-tile">
+                  <input type="radio" name="paymentMethod" value="QRIS" class="sr-only">
+                  <span class="radio-dot" aria-hidden="true"></span>
+                  <span class="radio-tile-copy">
+                    <strong>QRIS</strong>
+                    <span class="radio-tile-sub">Pindai kode</span>
+                  </span>
+                </label>
+                <label class="radio-tile">
+                  <input type="radio" name="paymentMethod" value="DEBIT" class="sr-only">
+                  <span class="radio-dot" aria-hidden="true"></span>
+                  <span class="radio-tile-copy">
+                    <strong>Debit</strong>
+                    <span class="radio-tile-sub">Kartu mesin EDC</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="field-group">
+              <label class="field-label" for="form-note-input">Catatan singkat (opsional)</label>
+              <input id="form-note-input" type="text" class="text-input" placeholder="Mis. Ibu Wati sebelah pasar (jangan tulis NIK atau nomor rekening penuh)">
+            </div>
+
+            <div class="surface-card form-summary-card">
+              <div class="summary-row">
+                <div>
+                  <span class="muted-small">Total transaksi</span>
+                  <div class="summary-total mono" id="form-total-display">Rp0</div>
+                </div>
+                <div class="summary-right">
+                  <span class="muted-small">Keuntungan bersih</span>
+                  <div class="summary-profit mono text-emerald" id="form-net-profit-display">+Rp0</div>
+                </div>
+              </div>
+              <p class="muted-small" id="form-formula-line">Nominal Rp0 + Keuntungan Rp0 = Total Rp0.</p>
+              <button type="button" class="btn btn-primary btn-block" data-action="staff-submit-tx">Simpan Transaksi</button>
+            </div>
+          </div>
+
+          <!-- SCR-04: RIWAYAT & AJUKAN BATAL -->
+          <div id="staff-tab-history" class="staff-screen" hidden>
+            <div class="section-head">
+              <h2>Riwayat transaksi</h2>
+              <span class="mono-meta" id="staff-history-total">Total Rp0</span>
+            </div>
+
+            <div class="segmented-control" data-segmented="staff-history" focusgroup="tablist nomemory" role="tablist" aria-label="Filter status riwayat">
+              <div class="segmented-indicator" aria-hidden="true"></div>
+              <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" focusgroupstart data-staff-filter="ALL">Semua</button>
+              <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-staff-filter="POSTED">Aktif</button>
+              <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-staff-filter="PENDING_VOID">Tertahan</button>
+              <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-staff-filter="VOIDED">Dibatalkan</button>
+            </div>
+
+            <div class="search-field">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="staff-history-search" type="search" placeholder="Cari layanan atau catatan…">
+            </div>
+
+            <div class="surface-card list-card" id="staff-history-list"></div>
+          </div>
+
+          <!-- SCR-05: PENGELUARAN KIOS -->
+          <div id="staff-tab-expenses" class="staff-screen" hidden>
+            <div class="section-head">
+              <h2>Pengeluaran kios</h2>
+              <span class="mono-meta text-danger" id="staff-expense-total">Rp0</span>
+            </div>
+
+            <article class="surface-card staff-expense-hero">
+              <div>
+                <p class="muted-small">Pengeluaran operasional Gerai 1 hari ini langsung memotong laporan keuntungan bersih Owner.</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-block" data-action="open-expense-modal" data-scope="OUTLET">Catat Pengeluaran Kios</button>
+            </article>
+
+            <div class="surface-card list-card" id="staff-expense-list"></div>
+          </div>
+        </main>
+
+        <!-- Sticky 3-Tab Bottom Navigation -->
+        <nav class="staff-bottom-nav" aria-label="Navigasi Portal Pegawai">
+          <button type="button" class="bottom-nav-item is-active" data-staff-nav="home" aria-current="page">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>Beranda</span>
+          </button>
+          <button type="button" class="bottom-nav-item" data-staff-nav="history">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+            <span>Riwayat</span>
+          </button>
+          <button type="button" class="bottom-nav-item" data-staff-nav="expenses">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+            <span>Pengeluaran</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       VIEW 3: PORTAL OWNER (ADAPTIVE DESKTOP + MOBILE, SCR-06 s.d. SCR-10)
+       ========================================================= -->
+  <section id="view-owner" class="app-view" hidden aria-labelledby="owner-page-title">
+    <div class="owner-layout">
+      <!-- Floating Elevated Desktop Sidebar -->
+      <aside class="owner-sidebar" aria-label="Menu Utama Portal Owner">
+        <div class="sidebar-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+              <rect width="32" height="32" rx="9" fill="currentColor"/>
+              <path d="M9 10.5h7.5a3.5 3.5 0 0 1 0 7H11" stroke="#FAF6EF" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M14.5 14.5H23a3.5 3.5 0 0 1 0 7H15.5" stroke="#E89D54" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="10.5" cy="21.5" r="2.2" fill="#FAF6EF"/>
+            </svg>
+          </span>
+          <div>
+            <div class="brand-name">LinkKas</div>
+            <div class="brand-tag">6 Gerai Aktif</div>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Halaman Owner">
+          <button type="button" class="nav-item is-active" data-owner-nav="dashboard" aria-current="page">
+            <span class="nav-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            </span>
+            <span>Ringkasan</span>
+          </button>
+          <button type="button" class="nav-item" data-owner-nav="transactions">
+            <span class="nav-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg>
+            </span>
+            <span>Transaksi & Filter</span>
+          </button>
+          <button type="button" class="nav-item" data-owner-nav="voids">
+            <span class="nav-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <span>Approval Batal</span>
+            <span class="nav-count-badge" id="sidebar-pending-badge" hidden>0</span>
+          </button>
+          <button type="button" class="nav-item" data-owner-nav="expenses">
+            <span class="nav-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+            </span>
+            <span>Pengeluaran & Laba</span>
+          </button>
+          <button type="button" class="nav-item" data-owner-nav="settings">
+            <span class="nav-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </span>
+            <span>Pengaturan</span>
+          </button>
+
+          <div class="sidebar-group-label">Portal LinkKas</div>
+          <button type="button" class="nav-item" data-action="switch-to-staff">
+            <span class="nav-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+            </span>
+            <span>Portal Pegawai</span>
+          </button>
+          <button type="button" class="nav-item" data-action="confirm-logout">
+            <span class="nav-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            </span>
+            <span>Halaman Masuk</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-guide-card">
+          <div class="mascot-badge mascot-xs">
+            <img src="../illustrations/mascot-sliced/laporan-bulanan.webp" alt="Ilustrasi panduan desain LinkKas" width="44" height="44">
+          </div>
+          <div class="sidebar-guide-title">Panduan & Sistem UI</div>
+          <p class="sidebar-guide-desc">Lihat 4 pilar tata letak, palet, dan interaksi LinkKas.</p>
+          <button type="button" class="btn btn-guide-outline btn-block" data-action="open-design-pillars">Lihat Ringkasan</button>
+        </div>
+      </aside>
+
+      <!-- Main Owner Column -->
+      <div class="owner-main-col">
+        <header class="owner-topbar">
+          <div class="topbar-left">
+            <button type="button" class="icon-btn mobile-drawer-trigger" id="drawer-open-btn" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="owner-mobile-drawer">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+            </button>
+            <div>
+              <div class="breadcrumb" id="owner-breadcrumb">Portal Owner / Ringkasan</div>
+              <h1 id="owner-page-title" tabindex="-1">Ringkasan</h1>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <button type="button" class="cmd-trigger" data-action="open-command-palette" aria-label="Cari gerai, transaksi, atau pintasan cepat">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span class="cmd-placeholder">Cari gerai atau aksi…</span>
+              <kbd class="cmd-kbd">&#8984;K</kbd>
+            </button>
+
+            <span class="owner-profile-chip" title="Jemmi Pratama Kusumawardhana">
+              <span class="owner-profile-name">Jemmi Pratama Kusumawardhana</span>
+              <span class="id-code-keep mono">OWN-01</span>
+            </span>
+
+            <button type="button" class="icon-btn theme-toggle-btn" data-action="toggle-theme" aria-label="Ganti tema tampilan">
+              <span class="theme-opt theme-opt-to-dark">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                <span class="sr-only">Aktifkan mode gelap</span>
+              </span>
+              <span class="theme-opt theme-opt-to-light">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                <span class="sr-only">Aktifkan mode terang</span>
+              </span>
+            </button>
+
+            <button type="button" class="icon-btn notif-btn" data-owner-nav="voids" aria-label="Buka antrean persetujuan pembatalan">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              <span class="notif-count" id="topbar-pending-count" hidden>0</span>
+            </button>
+
+            <button type="button" class="btn btn-primary btn-sm" data-action="export-csv">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              <span>Unduh CSV</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="owner-content">
+          <!-- =================================================
+               SCR-06: DASHBOARD OWNER & AI INSIGHTS
+               ================================================= -->
+          <div id="owner-screen-dashboard" class="owner-screen">
+            <div id="owner-hold-banner" class="hold-banner" hidden></div>
+
+            <!-- 4 KPI Cards (No Rupiah truncation) -->
+            <div class="kpi-grid">
+              <article class="surface-card kpi-card">
+                <div class="kpi-body">
+                  <span class="kpi-label">Keuntungan bersih</span>
+                  <div class="kpi-val-row">
+                    <span class="kpi-val mono text-emerald" id="kpi-net-profit">Rp0</span>
+                  </div>
+                  <span class="kpi-sub text-emerald" id="kpi-net-delta">+12,4% dari kemarin</span>
+                </div>
+                <span class="kpi-icon kpi-icon-emerald" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                </span>
+              </article>
+
+              <article class="surface-card kpi-card">
+                <div class="kpi-body">
+                  <span class="kpi-label">Keuntungan kotor</span>
+                  <div class="kpi-val-row">
+                    <span class="kpi-val mono" id="kpi-gross-profit">Rp0</span>
+                  </div>
+                  <span class="kpi-sub muted-small" id="kpi-active-count">0 transaksi aktif</span>
+                </div>
+                <span class="kpi-icon kpi-icon-pine" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                </span>
+              </article>
+
+              <article class="surface-card kpi-card">
+                <div class="kpi-body">
+                  <span class="kpi-label">Total perputaran kas</span>
+                  <div class="kpi-val-row">
+                    <span class="kpi-val mono" id="kpi-turnover">Rp0</span>
+                  </div>
+                  <span class="kpi-sub muted-small">6 gerai aktif · 28 Nov 2026</span>
+                </div>
+                <span class="kpi-icon kpi-icon-ochre" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                </span>
+              </article>
+
+              <article class="surface-card kpi-card">
+                <div class="kpi-body">
+                  <span class="kpi-label">Pengeluaran operasional</span>
+                  <div class="kpi-val-row">
+                    <span class="kpi-val mono text-danger" id="kpi-expenses">Rp0</span>
+                  </div>
+                  <span class="kpi-sub muted-small" id="kpi-expenses-sub">Kios dan pusat</span>
+                </div>
+                <span class="kpi-icon kpi-icon-clay" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6"/></svg>
+                </span>
+              </article>
+            </div>
+
+            <!-- Bento Row 2: Welcome Hero + Target Gauge + AI Business Insights -->
+            <div class="bento-row-3">
+              <article class="hero-editorial-card">
+                <div class="hero-editorial-body">
+                  <span class="hero-kicker">Selamat datang kembali,</span>
+                  <h2>Jemmi Pratama Kusumawardhana</h2>
+                  <p class="hero-desc">Operasional 6 gerai BRILink aktif. Pantau keuntungan bersih, transaksi tertahan, dan performa perangkat secara langsung.</p>
+                  <button type="button" class="hero-action-link" data-owner-nav="voids">
+                    <span id="hero-pending-cta">Tinjau antrean pembatalan</span>
+                    <span aria-hidden="true">&rarr;</span>
+                  </button>
+                </div>
+                <div class="mascot-badge mascot-lg">
+                  <img src="../illustrations/mascot-sliced/keuntungan-hari-ini.webp" alt="Ilustrasi keuntungan hari ini bersama maskot EDC" width="104" height="104">
+                </div>
+              </article>
+
+              <article class="surface-card gauge-card">
+                <div class="card-head-simple">
+                  <h3>Target keuntungan harian</h3>
+                  <span class="muted-small">Target Rp1.800.000/hari</span>
+                </div>
+                <div class="gauge-visual">
+                  <svg viewBox="0 0 200 116" class="gauge-svg" aria-hidden="true">
+                    <path d="M 22 100 A 78 78 0 0 1 178 100" fill="none" stroke="var(--border-strong)" stroke-width="14" stroke-linecap="round"/>
+                    <path id="gauge-arc-fill" d="M 22 100 A 78 78 0 0 1 178 100" fill="none" stroke="var(--accent-primary)" stroke-width="14" stroke-linecap="round" stroke-dasharray="245" stroke-dashoffset="36"/>
+                  </svg>
+                  <div class="gauge-readout">
+                    <div class="gauge-pct mono" id="gauge-pct-text">84,2%</div>
+                    <div class="muted-small">Tercapai hari ini</div>
+                  </div>
+                </div>
+                <div class="gauge-foot">
+                  <span>EDC Fisik · <strong class="mono" id="split-edc-pct">64%</strong></span>
+                  <span>BRILink Mobile · <strong class="mono" id="split-mobile-pct">36%</strong></span>
+                </div>
+              </article>
+
+              <article class="surface-card ai-brief-card">
+                <div class="card-head-between">
+                  <div>
+                    <span class="ai-kicker">Ringkasan Bisnis AI · Data SQL</span>
+                    <h3>Pola 7 hari terakhir</h3>
+                  </div>
+                  <button type="button" class="chip-btn" id="refresh-ai-btn" data-action="refresh-ai">Segarkan</button>
+                </div>
+                <ul class="ai-insight-list" id="ai-insight-list"></ul>
+                <p class="ai-footnote">Angka dihitung otomatis dari database transaksi aktif; narasi dibuat dengan fallback deterministik.</p>
+              </article>
+            </div>
+
+            <!-- Bento Row 3: Trend Chart + Channel & Payment Breakdown -->
+            <div class="bento-row-2">
+              <article class="surface-card chart-card">
+                <div class="card-head-between">
+                  <div>
+                    <h3>Tren keuntungan bersih</h3>
+                    <p class="muted-small" id="trend-subtitle">Naik 12,4% dari periode sebelumnya · 22 Nov – 28 Nov 2026</p>
+                  </div>
+                  <div class="segmented-control segmented-compact" data-segmented="trend-range" role="tablist" aria-label="Rentang waktu tren">
+                    <div class="segmented-indicator" aria-hidden="true"></div>
+                    <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-trend="daily">Harian</button>
+                    <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-trend="weekly">Mingguan</button>
+                    <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-trend="monthly">Bulanan</button>
+                  </div>
+                </div>
+                <div class="chart-stage" id="trend-chart-stage"></div>
+              </article>
+
+              <article class="surface-card chart-card">
+                <div class="card-head-between">
+                  <div>
+                    <h3>Distribusi metode bayar</h3>
+                    <p class="muted-small">Hanya transaksi berstatus Aktif yang dihitung.</p>
+                  </div>
+                  <span class="mono-meta" id="payment-active-total">Rp0</span>
+                </div>
+                <div class="bar-chart-stage" id="payment-bar-stage"></div>
+                <div class="method-stat-grid" id="method-stat-grid"></div>
+              </article>
+            </div>
+
+            <!-- Bento Row 4: Outlet Comparison Table + Recent Activity Log -->
+            <div class="bento-row-2-asymmetric">
+              <article class="surface-card">
+                <div class="card-head-between">
+                  <div>
+                    <h3>Performa 6 gerai hari ini</h3>
+                    <p class="muted-small">Klik gerai untuk menyaring detail transaksi.</p>
+                  </div>
+                  <button type="button" class="text-link-btn" data-owner-nav="transactions">Lihat semua transaksi</button>
+                </div>
+                <div tabindex="0" role="region" aria-labelledby="outlet-table-caption" class="table-wrapper">
+                  <table class="data-table" id="owner-outlet-table">
+                    <caption id="outlet-table-caption" class="sr-only">Perbandingan performa enam gerai BRILink hari ini</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Gerai & Pegawai</th>
+                        <th scope="col" class="num-col">Transaksi</th>
+                        <th scope="col" class="num-col">Keuntungan</th>
+                        <th scope="col">Porsi Target</th>
+                      </tr>
+                    </thead>
+                    <tbody id="owner-outlet-tbody"></tbody>
+                  </table>
+                </div>
+              </article>
+
+              <article class="surface-card">
+                <div class="card-head-between">
+                  <div>
+                    <h3>Aktivitas terbaru</h3>
+                    <p class="muted-small">Klik baris untuk membuka rincian audit.</p>
+                  </div>
+                </div>
+                <div class="activity-feed" id="owner-recent-feed"></div>
+              </article>
+            </div>
+          </div>
+
+          <!-- =================================================
+               SCR-07: TRANSAKSI & FILTER MULTI-DIMENSI
+               ================================================= -->
+          <div id="owner-screen-transactions" class="owner-screen" hidden>
+            <div class="surface-card filter-panel">
+              <div class="filter-grid">
+                <div class="field-group">
+                  <label class="field-label" for="flt-outlet">Gerai</label>
+                  <select id="flt-outlet" class="text-input"></select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="flt-status">Status</label>
+                  <select id="flt-status" class="text-input">
+                    <option value="ALL">Semua status</option>
+                    <option value="POSTED">Aktif</option>
+                    <option value="PENDING_VOID">Menunggu Persetujuan</option>
+                    <option value="VOIDED">Dibatalkan</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="flt-channel">Perangkat</label>
+                  <select id="flt-channel" class="text-input">
+                    <option value="ALL">Semua perangkat</option>
+                    <option value="EDC_FISIK">EDC Fisik</option>
+                    <option value="BRILINK_MOBILE">BRILink Mobile</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="flt-payment">Metode bayar</label>
+                  <select id="flt-payment" class="text-input">
+                    <option value="ALL">Semua metode</option>
+                    <option value="CASH">Cash</option>
+                    <option value="TRANSFER">Transfer</option>
+                    <option value="QRIS">QRIS</option>
+                    <option value="DEBIT">Debit</option>
+                  </select>
+                </div>
+              </div>
+              <div class="filter-footer">
+                <div class="search-field search-inline">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input id="flt-search" type="search" placeholder="Cari ID transaksi, layanan, pegawai, atau catatan…">
+                </div>
+                <div class="filter-footer-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="reset-filters">Atur Ulang Filter</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-action="export-csv">Unduh CSV</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="filtered-subtotal-strip" id="filtered-subtotal-strip"></div>
+
+            <article class="surface-card">
+              <div id="owner-tx-empty" class="empty-state" hidden>
+                <div class="mascot-badge mascot-lg">
+                  <img src="../illustrations/mascot-sliced/data-tidak-ditemukan.webp" alt="Ilustrasi data tidak ditemukan" width="108" height="108">
+                </div>
+                <h3>Belum ada transaksi</h3>
+                <p class="muted-text">Belum ada transaksi pada filter yang Anda pilih.</p>
+                <button type="button" class="btn btn-secondary" data-action="reset-filters">Tampilkan Semua</button>
+              </div>
+              <div id="owner-tx-table-wrap" tabindex="0" role="region" aria-labelledby="tx-table-caption" class="table-wrapper">
+                <table class="data-table tx-data-table">
+                  <caption id="tx-table-caption" class="sr-only">Daftar transaksi terfilter di seluruh gerai LinkKas</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Transaksi & Waktu</th>
+                      <th scope="col">Gerai & Pegawai</th>
+                      <th scope="col">Perangkat & Bayar</th>
+                      <th scope="col" class="num-col">Nominal</th>
+                      <th scope="col" class="num-col">Keuntungan</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="owner-tx-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+
+          <!-- =================================================
+               SCR-08: APPROVAL PEMBATALAN & ARSIP PERMANEN
+               ================================================= -->
+          <div id="owner-screen-voids" class="owner-screen" hidden>
+            <div class="surface-card">
+              <div class="underline-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Kategori pembatalan transaksi">
+                <button type="button" class="underline-tab" id="tab-void-pending" role="tab" aria-selected="true" focusgroupstart data-void-tab="pending">
+                  <span>Menunggu Persetujuan</span>
+                  <span class="tab-count mono" id="void-tab-pending-count">0</span>
+                </button>
+                <button type="button" class="underline-tab" id="tab-void-archive" role="tab" aria-selected="false" data-void-tab="archive">
+                  <span>Arsip Transaksi Dibatalkan</span>
+                  <span class="tab-count mono" id="void-tab-archive-count">0</span>
+                </button>
+              </div>
+
+              <div class="tab-panel-stack">
+                <div role="tabpanel" id="panel-void-pending" aria-labelledby="tab-void-pending">
+                  <div class="tab-panel-inner" id="void-pending-list"></div>
+                </div>
+                <div role="tabpanel" id="panel-void-archive" aria-labelledby="tab-void-archive" hidden="until-found">
+                  <div class="tab-panel-inner">
+                    <div class="archive-lock-note">
+                      <div class="mascot-badge mascot-xs">
+                        <img src="../illustrations/mascot-sliced/transaksi-dibatalkan.webp" alt="Ilustrasi transaksi dibatalkan permanen" width="44" height="44">
+                      </div>
+                      <p class="muted-small">Transaksi yang sudah dibatalkan bersifat permanen dan tidak bisa diubah lagi. Seluruh catatan disimpan untuk keperluan audit.</p>
+                    </div>
+                    <div id="void-archive-list"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =================================================
+               SCR-09: PENGELUARAN & LABA BERSIH (P&L)
+               ================================================= -->
+          <div id="owner-screen-expenses" class="owner-screen" hidden>
+            <div class="pnl-summary-grid">
+              <article class="surface-card pnl-card">
+                <span class="kpi-label">Keuntungan kotor (6 gerai)</span>
+                <div class="kpi-val mono" id="pnl-gross">Rp0</div>
+                <span class="muted-small">Transaksi aktif setelah biaya bank</span>
+              </article>
+              <article class="surface-card pnl-card">
+                <span class="kpi-label">Total pengeluaran</span>
+                <div class="kpi-val mono text-danger" id="pnl-expense">-Rp0</div>
+                <span class="muted-small" id="pnl-expense-split">Kios Rp0 · Pusat Rp0</span>
+              </article>
+              <article class="surface-card pnl-card pnl-highlight">
+                <span class="kpi-label">Keuntungan bersih usaha</span>
+                <div class="kpi-val mono text-emerald" id="pnl-net">Rp0</div>
+                <span class="muted-small">Keuntungan kotor dikurangi pengeluaran</span>
+              </article>
+            </div>
+
+            <article class="surface-card">
+              <div class="card-head-between">
+                <div>
+                  <h3>Daftar pengeluaran operasional</h3>
+                  <p class="muted-small">Pengeluaran salah tidak dihapus permanen, melainkan ditandai batal agar jejak audit tetap utuh.</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" data-action="open-expense-modal" data-scope="OWNER">Catat Pengeluaran</button>
+              </div>
+              <div class="list-card-inner" id="owner-expense-list"></div>
+            </article>
+          </div>
+
+          <!-- =================================================
+               SCR-10: PENGATURAN MASTER & AUDIT LOG
+               ================================================= -->
+          <div id="owner-screen-settings" class="owner-screen" hidden>
+            <div class="surface-card">
+              <div class="underline-tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Menu pengaturan master">
+                <button type="button" class="underline-tab" id="tab-set-outlets" role="tab" aria-selected="true" focusgroupstart data-settings-tab="outlets">Gerai (6)</button>
+                <button type="button" class="underline-tab" id="tab-set-staff" role="tab" aria-selected="false" data-settings-tab="staff">Pegawai & Kode</button>
+                <button type="button" class="underline-tab" id="tab-set-tariffs" role="tab" aria-selected="false" data-settings-tab="tariffs">Tarif Keuntungan</button>
+                <button type="button" class="underline-tab" id="tab-set-audit" role="tab" aria-selected="false" data-settings-tab="audit">Audit Log</button>
+              </div>
+
+              <div class="tab-panel-stack">
+                <div role="tabpanel" id="panel-set-outlets" aria-labelledby="tab-set-outlets">
+                  <div class="tab-panel-inner" id="settings-outlets-content"></div>
+                </div>
+                <div role="tabpanel" id="panel-set-staff" aria-labelledby="tab-set-staff" hidden="until-found">
+                  <div class="tab-panel-inner" id="settings-staff-content"></div>
+                </div>
+                <div role="tabpanel" id="panel-set-tariffs" aria-labelledby="tab-set-tariffs" hidden="until-found">
+                  <div class="tab-panel-inner" id="settings-tariffs-content"></div>
+                </div>
+                <div role="tabpanel" id="panel-set-audit" aria-labelledby="tab-set-audit" hidden="until-found">
+                  <div class="tab-panel-inner" id="settings-audit-content"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <footer class="owner-footer">
+          <span>LinkKas · Pencatatan Transaksi & Keuntungan Multi-Gerai BRILink</span>
+          <div class="footer-links">
+            <button type="button" class="footer-link-btn" data-action="switch-to-staff">Portal Pegawai</button>
+            <button type="button" class="footer-link-btn" data-action="open-design-pillars">4 Pilar UI</button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       MOBILE SWIPEABLE NAVIGATION DRAWER (<dialog>, modern-web-guidance)
+       ========================================================= -->
+  <dialog class="Drawer" id="owner-mobile-drawer" aria-label="Menu navigasi Portal Owner">
+    <div class="Drawer-scroller">
+      <nav class="Drawer-sheet" aria-label="Navigasi mobile Owner">
+        <div class="drawer-header">
+          <div class="sidebar-brand">
+            <span class="brand-mark brand-mark-sm" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="9" fill="currentColor"/>
+                <path d="M9 10.5h7.5a3.5 3.5 0 0 1 0 7H11" stroke="#FAF6EF" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M14.5 14.5H23a3.5 3.5 0 0 1 0 7H15.5" stroke="#E89D54" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="10.5" cy="21.5" r="2.2" fill="#FAF6EF"/>
+              </svg>
+            </span>
+            <span class="brand-name">LinkKas</span>
+          </div>
+          <button type="button" class="icon-btn" id="drawer-close-btn" aria-label="Tutup menu" autofocus>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="drawer-nav-body">
+          <button type="button" class="nav-item" data-owner-nav="dashboard" data-close-drawer>Ringkasan</button>
+          <button type="button" class="nav-item" data-owner-nav="transactions" data-close-drawer>Transaksi & Filter</button>
+          <button type="button" class="nav-item" data-owner-nav="voids" data-close-drawer>Approval Batal</button>
+          <button type="button" class="nav-item" data-owner-nav="expenses" data-close-drawer>Pengeluaran & Laba</button>
+          <button type="button" class="nav-item" data-owner-nav="settings" data-close-drawer>Pengaturan</button>
+          <div class="sidebar-group-label">Portal LinkKas</div>
+          <button type="button" class="nav-item" data-action="switch-to-staff" data-close-drawer>Portal Pegawai</button>
+          <button type="button" class="nav-item" data-action="open-design-pillars" data-close-drawer>4 Pilar UI</button>
+          <button type="button" class="nav-item" data-action="confirm-logout" data-close-drawer>Halaman Masuk</button>
+        </div>
+      </nav>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       COLABSPACE-STYLE COMMAND PALETTE (Cmd/Ctrl + K)
+       ========================================================= -->
+  <dialog id="command-dialog" class="modal-dialog cmd-dialog" closedby="any" aria-labelledby="cmd-title">
+    <h1 id="cmd-title" class="sr-only">Pintasan cepat LinkKas</h1>
+    <div class="cmd-input-row">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="cmd-search-input" type="search" placeholder="Ketik nama gerai, halaman, atau aksi…" autofocus autocomplete="off">
+      <button type="button" class="icon-btn icon-btn-sm" data-close-dialog="command-dialog" aria-label="Tutup pintasan">Esc</button>
+    </div>
+    <div class="cmd-results" id="cmd-results" role="listbox" aria-label="Hasil pintasan cepat"></div>
+    <div class="cmd-footer">
+      <span>Gunakan panah atas dan bawah, lalu Enter</span>
+      <span>LinkKas Pintasan Cepat</span>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       COLABSPACE-STYLE SLIDE-OVER TRANSACTION INSPECTOR
+       ========================================================= -->
+  <dialog id="inspector-dialog" class="inspector-dialog" closedby="any" aria-labelledby="inspector-title">
+    <div class="inspector-panel">
+      <div class="inspector-head">
+        <div>
+          <span class="muted-small mono" id="inspector-id">TRX-000</span>
+          <h1 id="inspector-title">Rincian transaksi</h1>
+        </div>
+        <button type="button" class="icon-btn" data-close-dialog="inspector-dialog" aria-label="Tutup rincian" autofocus>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="inspector-body" id="inspector-body"></div>
+      <div class="inspector-footer" id="inspector-footer"></div>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       MODAL: AJUKAN PEMBATALAN (STAFF -> PENDING_VOID)
+       ========================================================= -->
+  <dialog id="void-request-dialog" class="modal-dialog" closedby="any" aria-labelledby="void-req-title">
+    <div class="modal-head">
+      <h1 id="void-req-title">Ajukan pembatalan transaksi</h1>
+      <button type="button" class="icon-btn" data-close-dialog="void-request-dialog" aria-label="Tutup modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-notice">
+      <div class="mascot-badge mascot-xs">
+        <img src="../illustrations/mascot-sliced/menunggu-konfirmasi.webp" alt="Ilustrasi menunggu persetujuan Owner" width="48" height="48">
+      </div>
+      <p class="muted-small" id="void-req-summary">Nilai transaksi akan ditahan dari total kas aktif sampai Owner menyetujui atau menolak.</p>
+    </div>
+    <form id="void-request-form" class="stack-md" novalidate>
+      <fieldset class="field-group radio-fieldset">
+        <legend class="field-label">Pilih alasan pembatalan (pilih satu)</legend>
+        <div class="radio-tile-stack" id="void-preset-group">
+          <label class="radio-tile is-selected">
+            <input type="radio" name="voidPreset" value="Nominal salah ketik saat pencatatan." checked class="sr-only">
+            <span class="radio-dot" aria-hidden="true"></span>
+            <span class="radio-tile-copy">
+              <strong>Nominal salah ketik</strong>
+              <span class="radio-tile-sub">Angka nol atau nominal pokok tidak sesuai struk.</span>
+            </span>
+          </label>
+          <label class="radio-tile">
+            <input type="radio" name="voidPreset" value="Pelanggan membatalkan transaksi sebelum selesai." class="sr-only">
+            <span class="radio-dot" aria-hidden="true"></span>
+            <span class="radio-tile-copy">
+              <strong>Pelanggan batal transaksi</strong>
+              <span class="radio-tile-sub">Transaksi di mesin EDC atau aplikasi tidak dilanjutkan.</span>
+            </span>
+          </label>
+          <label class="radio-tile">
+            <input type="radio" name="voidPreset" value="Transaksi tercatat ganda akibat gangguan jaringan." class="sr-only">
+            <span class="radio-dot" aria-hidden="true"></span>
+            <span class="radio-tile-copy">
+              <strong>Tercatat ganda</strong>
+              <span class="radio-tile-sub">Input transaksi yang sama masuk lebih dari satu kali.</span>
+            </span>
+          </label>
+          <label class="radio-tile">
+            <input type="radio" name="voidPreset" value="CUSTOM" class="sr-only">
+            <span class="radio-dot" aria-hidden="true"></span>
+            <span class="radio-tile-copy">
+              <strong>Alasan lainnya</strong>
+              <span class="radio-tile-sub">Tulis penjelasan khusus pada kolom di bawah.</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="field-group">
+        <label class="field-label" for="void-reason-input">Detail alasan pembatalan (wajib)</label>
+        <textarea id="void-reason-input" class="text-input" rows="3" placeholder="Contoh: Salah ketik nominal dari Rp500.000 menjadi Rp5.000.000"></textarea>
+        <p id="void-reason-error" class="inline-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="void-request-dialog" autofocus>Batal</button>
+        <button type="submit" class="btn btn-danger">Kirim Pengajuan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =========================================================
+       MODAL: CATAT PENGELUARAN (STAFF / OWNER)
+       ========================================================= -->
+  <dialog id="expense-dialog" class="modal-dialog" closedby="any" aria-labelledby="expense-dialog-title">
+    <div class="modal-head">
+      <h1 id="expense-dialog-title">Catat pengeluaran operasional</h1>
+      <button type="button" class="icon-btn" data-close-dialog="expense-dialog" aria-label="Tutup modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="expense-form" class="stack-md" novalidate>
+      <div class="field-group" id="expense-outlet-group">
+        <label class="field-label" for="expense-outlet-select">Alokasi pengeluaran</label>
+        <select id="expense-outlet-select" class="text-input"></select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="expense-cat-select">Kategori</label>
+        <select id="expense-cat-select" class="text-input">
+          <option value="Kertas Struk EDC">Kertas Struk EDC</option>
+          <option value="Listrik & Token Kios">Listrik & Token Kios</option>
+          <option value="Internet & Kuota">Internet & Kuota</option>
+          <option value="ATK & Kebersihan">ATK & Kebersihan</option>
+          <option value="Sewa & Operasional Pusat">Sewa & Operasional Pusat</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="expense-amount-input">Nominal (Rp)</label>
+        <input id="expense-amount-input" type="number" inputmode="numeric" class="text-input mono" min="1000" step="500" placeholder="Contoh: 45000">
+        <p id="expense-amount-error" class="inline-error" role="alert" hidden></p>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="expense-note-input">Keterangan</label>
+        <input id="expense-note-input" type="text" class="text-input" placeholder="Contoh: Beli 10 roll kertas thermal EDC">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="expense-dialog" autofocus>Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan Pengeluaran</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =========================================================
+       MODAL: KONFIRMASI GENERIK (TANPA KATA "YAKIN")
+       ========================================================= -->
+  <dialog id="confirm-dialog" class="modal-dialog modal-sm" closedby="any" aria-labelledby="confirm-title">
+    <div class="modal-head">
+      <h1 id="confirm-title">Konfirmasi tindakan</h1>
+      <button type="button" class="icon-btn" data-close-dialog="confirm-dialog" aria-label="Tutup modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="confirm-body">
+      <div class="mascot-badge mascot-md" id="confirm-mascot-wrap">
+        <img id="confirm-mascot-img" src="../illustrations/mascot-sliced/logout.webp" alt="" width="76" height="76">
+      </div>
+      <p id="confirm-desc" class="muted-text"></p>
+      <div id="confirm-note-wrap" class="field-group" hidden>
+        <label class="field-label" for="confirm-note-input">Catatan untuk pegawai (opsional)</label>
+        <input id="confirm-note-input" type="text" class="text-input" placeholder="Contoh: Bukti struk sudah sesuai dengan mutasi">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="confirm-cancel-btn" data-close-dialog="confirm-dialog" autofocus>Batal</button>
+      <button type="button" class="btn btn-danger" id="confirm-ok-btn">Lanjutkan</button>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       MODAL: 4 PILAR SISTEM UI LINKKAS
+       ========================================================= -->
+  <dialog id="pillars-dialog" class="modal-dialog modal-lg" closedby="any" aria-labelledby="pillars-title">
+    <div class="modal-head">
+      <div>
+        <span class="muted-small">Sistem Desain · LinkKas v2</span>
+        <h1 id="pillars-title">4 Pilar Desain & Interaksi LinkKas</h1>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="pillars-dialog" aria-label="Tutup ringkasan" autofocus>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="pillars-list">
+      <div class="pillar-item">
+        <span class="pillar-num mono">01. Tata Letak Adaptif</span>
+        <h2>Bento desktop lega dan satu tangan di mobile</h2>
+        <p class="muted-text">Portal Pegawai dirancang nyaman satu tangan dengan keypad 000 dan tombol minimal 48px. Portal Owner mengembang penuh di layar desktop dengan floating sidebar dan drawer geser di layar HP.</p>
+      </div>
+      <div class="pillar-item">
+        <span class="pillar-num mono">02. Palet & Tipografi Khas LinkKas</span>
+        <h2>Kertas Alabaster, Hijau Pinus, Terakota + Bricolage & Be Vietnam Pro</h2>
+        <p class="muted-text">Sepenuhnya berbeda dari palet biru maritim dan font geometris APIMA. Seluruh angka Rupiah memakai Spline Sans Mono dengan tabular-nums dan tanpa pemotongan elipsis.</p>
+      </div>
+      <div class="pillar-item">
+        <span class="pillar-num mono">03. Interaksi Cepat Ala ColabSpace</span>
+        <h2>Pintasan Cmd+K, slide-over inspector, dan transisi responsif</h2>
+        <p class="muted-text">Dilengkapi Command Palette (Cmd/Ctrl+K), panel rincian geser kanan tanpa kehilangan posisi tabel, sliding pill indicator, serta simulasi Hold Cash langsung antara Pegawai dan Owner.</p>
+      </div>
+      <div class="pillar-item">
+        <span class="pillar-num mono">04. Maskot EDC & UX Copy Konsisten</span>
+        <h2>Ilustrasi hand-drawn bersih tanpa teks tertanam</h2>
+        <p class="muted-text">Seluruh ilustrasi maskot EDC dipotong bersih tanpa label bawaan dan seluruh copy antarmuka mengikuti Panduan Amartha: Rp tanpa spasi, kata ganti Anda, sentence case, dan tanpa emoji.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =========================================================
+       MODAL: UBAH TARIF KEUNTUNGAN (OWNER SCR-10)
+       ========================================================= -->
+  <dialog id="tariff-dialog" class="modal-dialog" closedby="any" aria-labelledby="tariff-dialog-title">
+    <div class="modal-head">
+      <div>
+        <span class="muted-small" id="tariff-dialog-scope">Tarik &amp; Setor Tunai</span>
+        <h1 id="tariff-dialog-title">Ubah tarif keuntungan</h1>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="tariff-dialog" aria-label="Tutup modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="tariff-form" class="stack-md" novalidate>
+      <div class="field-group">
+        <label class="field-label" for="tariff-mode-select">Mode perhitungan</label>
+        <select id="tariff-mode-select" class="text-input">
+          <option value="PERCENTAGE">Persentase (%) + Minimal &amp; Pembulatan</option>
+          <option value="FLAT_TIER">Admin Bulat per Transaksi</option>
+          <option value="SELL_MINUS_COST">Harga Jual dikurangi Modal</option>
+        </select>
+      </div>
+      <div id="tariff-pct-fields" class="stack-md">
+        <div class="field-group">
+          <label class="field-label" for="tariff-pct-input">Persentase keuntungan (%)</label>
+          <input id="tariff-pct-input" type="number" step="0.1" min="0.1" max="25" class="text-input mono" placeholder="Contoh: 2">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="tariff-min-input">Minimal biaya (Rp)</label>
+          <input id="tariff-min-input" type="number" step="500" min="0" class="text-input mono" placeholder="Contoh: 5000">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="tariff-round-select">Pembulatan ke atas</label>
+          <select id="tariff-round-select" class="text-input">
+            <option value="1000">Kelipatan Rp1.000</option>
+            <option value="500">Kelipatan Rp500</option>
+            <option value="1">Tanpa pembulatan khusus</option>
+          </select>
+        </div>
+      </div>
+      <div id="tariff-flat-fields" class="field-group" hidden>
+        <label class="field-label" for="tariff-flat-input">Keuntungan bulat (Rp)</label>
+        <input id="tariff-flat-input" type="number" step="500" min="0" class="text-input mono" placeholder="Contoh: 10000">
+      </div>
+      <p class="muted-small">Perubahan tarif hanya berlaku untuk transaksi baru. Transaksi lama tetap memakai nilai saat dicatat.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="tariff-dialog" autofocus>Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan Tarif</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Virtual Mobile Keyboard Simulation Bar (State preview: Keyboard Terbuka) -->
+  <div id="mobile-kb-sim" class="mobile-kb-sim" hidden aria-label="Simulasi keyboard HP terbuka">
+    <div class="kb-sim-head">
+      <span>Simulasi keyboard HP terbuka · Konten tetap bisa di-scroll sampai tombol utama</span>
+      <button type="button" class="kb-sim-done" data-action="toggle-kb-sim">Tutup Keyboard</button>
+    </div>
+    <div class="kb-sim-rows" aria-hidden="true">
+      <div class="kb-row"><span>q</span><span>w</span><span>e</span><span>r</span><span>t</span><span>y</span><span>u</span><span>i</span><span>o</span><span>p</span></div>
+      <div class="kb-row"><span>a</span><span>s</span><span>d</span><span>f</span><span>g</span><span>h</span><span>j</span><span>k</span><span>l</span></div>
+      <div class="kb-row"><span class="kb-wide">⇧</span><span>z</span><span>x</span><span>c</span><span>v</span><span>b</span><span>n</span><span>m</span><span class="kb-wide">⌫</span></div>
+      <div class="kb-row"><span class="kb-wide">123</span><span class="kb-space">spasi</span><span class="kb-enter">Selesai</span></div>
+    </div>
+  </div>
+
+  <script defer src="app.js"></script>
+</body>
+</html>

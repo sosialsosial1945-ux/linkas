@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="aiBg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF2FF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="aiOrb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" rx="24" fill="url(#aiBg)"/>
+  <circle cx="310" cy="76" r="56" fill="#E0E7FF"/>
+  <!-- Analytics Card -->
+  <rect x="66" y="64" width="268" height="154" rx="18" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="2"/>
+  <!-- Chart bars (Mon-Sun, Fri/Sat Peak) -->
+  <rect x="94" y="152" width="22" height="44" rx="6" fill="#CBD5E1"/>
+  <rect x="128" y="138" width="22" height="58" rx="6" fill="#93C5FD"/>
+  <rect x="162" y="144" width="22" height="52" rx="6" fill="#93C5FD"/>
+  <rect x="196" y="126" width="22" height="70" rx="6" fill="#60A5FA"/>
+  <rect x="230" y="96" width="22" height="100" rx="6" fill="#0F52BA"/>
+  <rect x="264" y="88" width="22" height="108" rx="6" fill="#15803D"/>
+  <rect x="298" y="134" width="22" height="62" rx="6" fill="#60A5FA"/>
+  <!-- Trend line -->
+  <path d="M105 144 L139 128 L173 134 L207 116 L241 88 L275 80 L309 124" stroke="#4F46E5" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="275" cy="80" r="6" fill="#15803D" stroke="#FFFFFF" stroke-width="2.5"/>
+  <!-- AI Sparkle Crest -->
+  <g transform="translate(292, 30)">
+    <circle cx="30" cy="30" r="30" fill="url(#aiOrb)" stroke="#FFFFFF" stroke-width="4"/>
+    <path d="M30 13 L34 25 L46 29 L34 33 L30 45 L26 33 L14 29 L26 25 Z" fill="#FFFFFF"/>
+  </g>
+  <!-- 6 Mini Storefront Dots (6 Gerai) -->
+  <g transform="translate(86, 234)">
+    <rect x="0" y="0" width="32" height="24" rx="6" fill="#0F52BA"/>
+    <rect x="39" y="0" width="32" height="24" rx="6" fill="#15803D"/>
+    <rect x="78" y="0" width="32" height="24" rx="6" fill="#0F52BA"/>
+    <rect x="117" y="0" width="32" height="24" rx="6" fill="#F59E0B"/>
+    <rect x="156" y="0" width="32" height="24" rx="6" fill="#0F52BA"/>
+    <rect x="195" y="0" width="32" height="24" rx="6" fill="#4F46E5"/>
+    <g fill="#FFFFFF" opacity="0.85">
+      <rect x="8" y="9" width="16" height="6" rx="2"/>
+      <rect x="47" y="9" width="16" height="6" rx="2"/>
+      <rect x="86" y="9" width="16" height="6" rx="2"/>
+      <rect x="125" y="9" width="16" height="6" rx="2"/>
+      <rect x="164" y="9" width="16" height="6" rx="2"/>
+      <rect x="203" y="9" width="16" height="6" rx="2"/>
+    </g>
+  </g>
+</svg>

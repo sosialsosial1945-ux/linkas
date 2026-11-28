@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js / Build
+.next/
+*.tsbuildinfo
+out/
+build/
+dist/
+coverage/
+
+# Environment secrets (WAJIB diabaikan)
+.env
+.env.local
+.env.*.local
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Playwright & Vitest artifacts
+playwright-report/
+test-results/
+
+# Local IDE
+.idea/
+*.swp

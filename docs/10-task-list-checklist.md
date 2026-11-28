@@ -1,0 +1,72 @@
+# Bagian 10 & 11 — Task List Eksekusi & Checklist Kesiapan
+
+---
+
+## 10.2 Task List Pembangunan MVP (`T-001` s.d. `T-021`)
+
+> Urutan pengerjaan mengikuti prinsip template: **Fondasi → Schema → Aturan Bisnis + Unit Test → API + Integration Test → UI → Integrasi & QA**. Setiap task dirancang selesai dalam 1 sesi kerja fokus dan punya kriteria verifikasi jelas.
+
+| ID | Task | Story / BR | Bergantung Pada | Ukuran | Cara Verifikasi | Status |
+| :--- | :--- | :--- | :---: | :---: | :--- | :---: |
+| `T-001` | Setup repo Next.js 15 + TS + Tailwind v4 + ESLint + Vitest + CI GitHub Actions | `5.1`, `5.10` | — | S | `npm run lint && npm run typecheck && npm run build` hijau | **Done** |
+| `T-019` | Fondasi observability (`src/lib/observability/`): OTel SDK Node + auto-instrumentasi HTTP/`pg`, Pino JSON dengan `trace_id`, Sentry SDK, helper span bisnis dengan atribut `linkkas.domain`; `docker compose up` jalan dan data terlihat di Grafana | `09` bagian 2–3, 5 | `T-001` | S | 1 request contoh muncul sebagai trace di Jaeger, log-nya di Loki (klik dari trace), metrik HTTP di Prometheus, error uji di Sentry | **Done** |
+| `T-020` | Modul reliability (`src/lib/reliability/`): retry, circuit breaker, cache (Redis + LRU fallback), rate limit, beserta metriknya + **unit test** semua state | `09` bagian 4 | `T-001` | M | Unit test: retry tidak jalan untuk 4xx, breaker CLOSED→OPEN→HALF_OPEN→CLOSED, cache jalan saat Redis mati, rate limit memblokir request ke-11 login | **Done** |
+| `T-002` | Schema PostgreSQL (12 tabel, termasuk `receivables` & `receivable_payments`) + migrasi Drizzle + script seed realistis (6 gerai, produk, tarif 3 mode, 30 hari data uji) | `5.3`, `8.4`, `BR-01`, `BR-17`, `BR-18` | `T-001` | M | Migrasi jalan bersih + seed terisi + uji constraint `BIGINT` & enum | **Done** |
+| `T-003` | Implementasi logika bisnis murni (`src/lib/domain/`): kalkulasi tarif, total, laba, cut-off WIB, validasi transisi status & invarian laporan + **Unit Test 100%** | `BR-01`–`BR-13` | `T-002` | M | `TC-005`–`015`, `TC-017`, `TC-019` unit test lolos 100% | Pending |
+| `T-004` | Sistem Auth 1 pintu (`API-01`–`03`), hash PIN/Password, session DB, lockout 5× gagal, middleware RBAC & isolasi `outlet_id` | `US-001`, `BR-15`, `BR-16` | `T-002` | M | Integration test `TC-001`–`004`, `TC-016` lolos | Pending |
+| `T-005` | API Master Data: Gerai, Pegawai (+ offboarding revoke sesi), Produk, & Tarif Keuntungan (`API-13`–`15`) + Audit Log | `US-009`, `BR-01`, `BR-12` | `T-004` | M | CRUD & anti-overlap tarif + audit log terverifikasi | Pending |
+| `T-006` | API Transaksi & Ringkasan Kasir (`API-04`, `API-05`, `API-11`) termasuk `Idempotency-Key` & deteksi override profit | `US-002`, `US-003`, `BR-13` | `T-003`, `T-005` | M | Integration test `TC-005`–`008` lolos | Pending |
+| `T-007` | API Pembatalan Berbasis Approval (`API-06`, `API-07`, `API-08`): `PENDING_VOID` hold cash, Owner Approve (`VOIDED` permanen) & Reject (`POSTED`) | `US-004`, `US-005`, `BR-07`–`10` | `T-006` | M | Integration test `TC-009`–`014` lolos | Pending |
+| `T-008` | API Pengeluaran Operasional & Private Upload Foto Nota (`API-09`, `5.8`) | `US-006`, `BR-11` | `T-004` | S | Integration test `TC-015` + validasi MIME/size lolos | Pending |
+| `T-009` | UI Single-Entry Login (`SCR-01`) + Layout Navigation Portal Pegawai & Portal Owner + Design Tokens (`4.4`) | `US-001`, `SCR-01` | `T-004` | S | Login `OWN-01` vs `PEG-G1-01` auto-redirect benar + 10 state dasar | Pending |
+| `T-010` | UI Portal Pegawai: Beranda 6–8 Favorit + "Sama Seperti Tadi" (`SCR-02`) & Form Cepat + Keypad `000` + Auto Keuntungan (`SCR-03`) | `US-002`, `US-003`, `SCR-02`, `SCR-03` | `T-006`, `T-009` | L | Waktu input uji coba ≤ 10 detik di layar 360px | Pending |
+| `T-011` | UI Portal Pegawai: Riwayat Hari Ini + Modal Ajukan Batal (`SCR-04`) & Pengeluaran Kios (`SCR-05`) | `US-004`, `US-006`, `SCR-04`, `SCR-05` | `T-007`, `T-008`, `T-010` | M | Banner *Hold Cash* (`CP-004`) tampil real-time saat ajukan batal | Pending |
+| `T-012` | API Dashboard Owner & Laporan P&L (`API-10`) + Ekspor Excel/CSV (`API-16`) | `US-007`, `US-010`, `2.4` | `T-007`, `T-008` | M | Invarian konsistensi `2.4` & `TC-020` lolos 100% | Pending |
+| `T-013` | Engine AI Business Insights (`API-12`): SQL statistik deterministik + integrasi Gemini Flash + cache 30 menit + fallback | `US-008`, `BR-14` | `T-012` | M | `TC-018` lolos (jalan normal baik saat AI aktif maupun fallback) | Pending |
+| `T-014` | UI Dashboard Owner (`SCR-06`): 4 Kartu Angka Bersih, Ranking 6 Gerai, Grafik Tren, & Panel AI Business Insights | `US-007`, `US-008`, `SCR-06` | `T-009`, `T-012`, `T-013` | L | Drill-down ke gerai jalan + responsif HP & Desktop | Pending |
+| `T-015` | UI Owner: Detail Gerai & Filter Multi-Dimensi + Ekspor (`SCR-07`), Approval & Arsip Permanen Dibatalkan (`SCR-08`), Pengeluaran & P&L (`SCR-09`) | `US-005`, `US-006`, `US-007`, `US-010` | `T-014` | L | Alur Approve/Reject & arsip anti-hapus berjalan mulus | Pending |
+| `T-016` | UI Pengaturan Master & Audit Log (`SCR-10`): Gerai, Akun Pegawai (+ offboarding), Produk, & Tabel Tarif | `US-009`, `SCR-10` | `T-005`, `T-014` | M | Owner bisa tambah produk/tarif & nonaktifkan pegawai tanpa coding | Pending |
+| `T-017` | E2E Test Playwright (alur penuh Must-have) + Audit OWASP Security Checklist (`7.3`) + PWA Manifest | `7.3`, `8.1`, `8.3` | `T-015`, `T-016` | M | Playwright hijau + seluruh checklist `7.3` terverifikasi | Pending |
+| `T-021` | Job backup harian (`pg_dump` terenkripsi → R2, retensi 30 harian + 12 bulanan) + metrik `linkkas_backup_last_success_timestamp_seconds` + runbook restore | `09` bagian 1.4 | `T-002` | S | Restore dari file backup ke database kosong berhasil dan jumlah baris tiap tabel cocok | Pending |
+| `T-018` | Deploy Staging & Production + Backup Restore Test + UAT 2 Gerai Pilot | `8.5`, `9.1`–`9.5` | `T-017` | M | UAT lulus (0 bug P0/P1) + uji restore DB sukses | Pending |
+
+## 10.3 Cara Kerja per Sesi dengan AI Coding Agent
+1. Mulai setiap sesi dengan menyebut **1 Task ID spesifik** (misal: *"Kerjakan `T-003` merujuk ke `docs/02-business-rules.md`"*), bukan menyuruh bangun semua sekaligus.
+2. Minta agent merangkum rencana singkat sebelum menulis kode.
+3. Review diff secara ketat pada bagian: **otorisasi (`outlet_id` & role)**, **kalkulasi uang (`BIGINT`)**, **transisi status (`PENDING_VOID`/`VOIDED`)**, dan **migrasi schema**.
+4. Jika ada perubahan keputusan di tengah jalan, segera catat di Log Keputusan (`01-prd.md`) atau ADR (`05-system-design-build-spec.md`).
+
+---
+
+# Bagian 11 — Checklist Kesiapan
+
+## A. Sebelum Coding (Gerbang Wajib)
+- [x] Problem, user, dan metrik keberhasilan ditulis (`01-prd.md` 1.1–1.3) — *menunggu sign-off Owner*
+- [x] Scope v1 dan out-of-scope ditulis tegas (`01-prd.md` 1.4)
+- [x] Story Must-have punya acceptance criteria sukses/gagal/batas (`01-prd.md` 1.5)
+- [x] Semua aturan bisnis punya rumus dan contoh angka (`02-business-rules.md` 2.1)
+- [x] Lifecycle entitas utama termasuk transisi terlarang (`02-business-rules.md` 2.2)
+- [x] Matriks permission lengkap (`03-roles-permissions.md` 3.2)
+- [x] Glosarium istilah konsisten (`04-ux-ui-design-spec.md` 4.6)
+- [x] Stack, arsitektur, dan data model lengkap (`05-system-design-build-spec.md` 5.1–5.3)
+- [x] NFR utama: perangkat, jaringan, volume (`05-system-design-build-spec.md` 5.5)
+- [x] Status legal (UU PDP & non-PJP BI/OJK) jelas (`07-security-testing-ops.md` 7.4)
+- [x] File instruksi agent (`AGENTS.md`) dan task list awal (`T-001`–`T-018`) siap
+- [x] **Konfirmasi Pertanyaan Terbuka `OQ-01` s.d. `OQ-04`** oleh Owner (`@Jemmi`) — **TERKUNCI (28 Nov 2026): Siap mulai coding `T-001`!**
+
+## B. Sebelum Rilis Pilot (2 Gerai)
+- [ ] Semua 10 state layar sudah diimplementasikan (`4.5`) dan copy final (`4.7`)
+- [ ] Error catalog lengkap terhubung ke UI (`6.3`)
+- [ ] Security checklist OWASP lolos 100% (`7.3`)
+- [ ] Kebijakan privasi internal terpasang (`7.4`)
+- [ ] Test case Must-have (`TC-001`–`20`) lolos dan **0 bug P0/P1** (`8.2`, `8.6`)
+- [ ] UAT dengan Owner & 2 pegawai asli selesai dan lulus (`8.5`)
+- [ ] Monitoring & alert aktif (`9.4`)
+- [ ] Backup berjalan dan **restore sudah dites** (`9.5`)
+- [ ] Runbook 4 skenario siap (`9.6`)
+- [ ] Video pelatihan 3 menit, panduan 1 halaman, dan grup support WA siap (`9.8`)
+
+## C. Sebelum Rilis Penuh (6 Gerai)
+- [ ] Metrik pilot 2 minggu sesuai target (`1.3`) atau keputusan penyesuaian tercatat
+- [ ] Cutover dari buku manual di 4 gerai sisanya siap dijalankan (`9.3`)
+- [ ] Verifikasi konsistensi laporan minggu pertama pilot cocok 100% (`2.4`)

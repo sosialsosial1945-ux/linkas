@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Warm Alabaster Light / Espresso Charcoal Dark (docs/04 section 4.4) */
+  --bg-canvas: light-dark(#f5f2eb, #111412);
+  --bg-surface: light-dark(#ffffff, #191d1a);
+  --bg-elevated: light-dark(#faf8f3, #212622);
+  --bg-subtle: light-dark(#ece8df, #252b26);
+  --bg-mascot-frame: light-dark(#faf6ef, #262a24);
+
+  --text-primary: light-dark(#1a1e1b, #f3f0e9);
+  --text-secondary: light-dark(#4d554f, #b3b9b0);
+  --text-muted: light-dark(#6d756f, #8a9289);
+
+  --border-subtle: light-dark(#e4dfd4, #2b312c);
+  --border-strong: light-dark(#d4cec0, #3a423c);
+
+  /* Deep Forest Green primary CTA (WCAG 7.13:1 on white) + Terracotta accent */
+  --accent-primary: light-dark(#166534, #1f7a46);
+  --accent-primary-hover: light-dark(#14532d, #258f53);
+  --accent-primary-text: #ffffff;
+  --accent-primary-soft: light-dark(#e8f5ec, #143224);
+
+  --accent-warm: light-dark(#c96a2b, #e8965a);
+  --accent-warm-soft: light-dark(#fbf0e6, #332216);
+
+  /* Semantic Status Badges (non-clickable, icon + text) */
+  --status-success: light-dark(#15803d, #4ade9b);
+  --status-success-soft: light-dark(#e8f5ec, #143224);
+  --status-warning: light-dark(#b45309, #f2b14e);
+  --status-warning-soft: light-dark(#fef3e2, #332510);
+  --status-danger: light-dark(#b91c1c, #f0736a);
+  --status-danger-soft: light-dark(#fdecec, #361b1a);
+}
+
+@theme inline {
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.tabular-rupiah {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}

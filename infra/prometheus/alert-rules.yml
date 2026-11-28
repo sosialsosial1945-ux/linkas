@@ -1,0 +1,65 @@
+# Nama metrik mengikuti OpenTelemetry semantic conventions setelah dikonversi exporter Prometheus:
+#   http.server.request.duration -> http_server_request_duration_seconds_{bucket,count,sum}
+#   label status: http_response_status_code, label route: http_route
+groups:
+  - name: linkkas-slo-alerts
+    rules:
+      - alert: LinkKasHighErrorRate
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_request_duration_seconds_count[5m])), 1)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Error rate 5xx LinkKas di atas 5%"
+          description: "Lebih dari 5% request API menghasilkan error 5xx selama 2 menit terakhir."
+
+      - alert: LinkKasSlowApiLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_server_request_duration_seconds_bucket[5m])) by (le, http_route)) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latency API p95 melebihi 1,5 detik"
+          description: "Route {{ $labels.http_route }} memiliki p95 latency > 1,5 detik."
+
+      - alert: LinkKasCircuitBreakerOpen
+        expr: linkkas_circuit_breaker_state == 2
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Circuit breaker OPEN pada layanan {{ $labels.service }}"
+          description: "Layanan eksternal {{ $labels.service }} sedang gagal; sistem berjalan pada mode fallback."
+
+      - alert: LinkKasLoginRateLimitSpike
+        expr: sum(increase(linkkas_rate_limit_blocked_total{route="auth.login"}[10m])) > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Lonjakan blokir rate limit login"
+          description: "Lebih dari 10 percobaan login diblokir dalam 10 menit (indikasi brute-force)."
+
+      - alert: LinkKasPendingVoidMenumpuk
+        expr: linkkas_pending_void_open > 10
+        for: 6h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Lebih dari 10 pengajuan batal menggantung lebih dari 6 jam"
+          description: "Owner perlu meninjau pengajuan batal; dana tertahan belum diputuskan."
+
+      - alert: LinkKasBackupHarianTidakJalan
+        expr: time() - linkkas_backup_last_success_timestamp_seconds > 93600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backup database harian tidak berhasil lebih dari 26 jam"
+          description: "Jalankan backup manual dan cek job backup (lihat docs/09 bagian 1.4)."

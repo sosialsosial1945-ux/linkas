@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bgGrad1" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="blueCard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F52BA"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="greenBadge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="400" height="300" rx="24" fill="url(#bgGrad1)"/>
+  <circle cx="330" cy="70" r="65" fill="#DBEAFE" opacity="0.6"/>
+  <circle cx="75" cy="235" r="50" fill="#DCFCE7" opacity="0.5"/>
+  <!-- Counter desk -->
+  <rect x="44" y="226" width="312" height="14" rx="7" fill="#CBD5E1"/>
+  <rect x="64" y="240" width="272" height="10" rx="5" fill="#E2E8F0"/>
+  <!-- EDC Physical Terminal (Left) -->
+  <g transform="translate(88, 108)">
+    <rect x="0" y="18" width="84" height="102" rx="14" fill="#1E293B"/>
+    <rect x="6" y="24" width="72" height="90" rx="10" fill="#334155"/>
+    <!-- Paper receipt coming out top -->
+    <path d="M18 18 V0 L26 6 L34 0 L42 6 L50 0 L58 6 L66 0 V18 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+    <line x1="25" y1="9" x2="55" y2="9" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+    <!-- EDC Screen -->
+    <rect x="14" y="34" width="56" height="30" rx="6" fill="#0F52BA"/>
+    <rect x="20" y="42" width="28" height="4" rx="2" fill="#93C5FD"/>
+    <rect x="20" y="50" width="40" height="6" rx="3" fill="#FFFFFF"/>
+    <!-- EDC Keypad dots -->
+    <g fill="#94A3B8">
+      <rect x="16" y="72" width="14" height="8" rx="3"/>
+      <rect x="35" y="72" width="14" height="8" rx="3"/>
+      <rect x="54" y="72" width="14" height="8" rx="3"/>
+      <rect x="16" y="84" width="14" height="8" rx="3"/>
+      <rect x="35" y="84" width="14" height="8" rx="3"/>
+      <rect x="54" y="84" width="14" height="8" rx="3"/>
+      <rect x="16" y="96" width="14" height="8" rx="3" fill="#EF4444"/>
+      <rect x="35" y="96" width="14" height="8" rx="3" fill="#F59E0B"/>
+      <rect x="54" y="96" width="14" height="8" rx="3" fill="#22C55E"/>
+    </g>
+  </g>
+  <!-- Smartphone with LinkKas App (Center-Right) -->
+  <g transform="translate(198, 56)">
+    <rect x="0" y="0" width="112" height="172" rx="20" fill="#0F172A"/>
+    <rect x="6" y="6" width="100" height="160" rx="15" fill="#FFFFFF"/>
+    <!-- Top blue app header -->
+    <path d="M6 21 C6 12.7 12.7 6 21 6 H91 C99.3 6 106 12.7 106 21 V52 H6 V21 Z" fill="url(#blueCard)"/>
+    <rect x="38" y="12" width="36" height="4" rx="2" fill="#60A5FA" opacity="0.6"/>
+    <rect x="18" y="26" width="44" height="6" rx="3" fill="#FFFFFF"/>
+    <rect x="18" y="37" width="28" height="4" rx="2" fill="#BFDBFE"/>
+    <!-- Profit card inside phone -->
+    <rect x="14" y="60" width="84" height="34" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.5"/>
+    <rect x="22" y="68" width="34" height="4" rx="2" fill="#86EFAC"/>
+    <rect x="22" y="77" width="54" height="8" rx="4" fill="#15803D"/>
+    <!-- Quick buttons grid -->
+    <rect x="14" y="102" width="39" height="24" rx="6" fill="#EFF6FF"/>
+    <rect x="59" y="102" width="39" height="24" rx="6" fill="#EFF6FF"/>
+    <rect x="14" y="132" width="84" height="22" rx="7" fill="#0F52BA"/>
+    <rect x="34" y="141" width="44" height="4" rx="2" fill="#FFFFFF"/>
+  </g>
+  <!-- Floating Verified Checkmark Badge -->
+  <g transform="translate(286, 44)">
+    <circle cx="24" cy="24" r="24" fill="url(#greenBadge)"/>
+    <circle cx="24" cy="24" r="24" stroke="#FFFFFF" stroke-width="4"/>
+    <path d="M14 24.5 L21 31.5 L34 17.5" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- Floating Coins & Sparkles -->
+  <circle cx="62" cy="86" r="14" fill="#F59E0B"/>
+  <circle cx="62" cy="86" r="9" stroke="#FEF3C7" stroke-width="2"/>
+  <circle cx="176" cy="76" r="10" fill="#FBBF24"/>
+  <path d="M342 150 L346 160 L356 164 L346 168 L342 178 L338 168 L328 164 L338 160 Z" fill="#4F46E5"/>
+  <circle cx="348" cy="202" r="5" fill="#60A5FA"/>
+</svg>

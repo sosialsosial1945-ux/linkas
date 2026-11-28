@@ -1,0 +1,85 @@
+# Satu pintu telemetry: app hanya kirim OTLP ke collector ini.
+# Pindah ke Grafana Cloud Free cukup ganti exporter di bawah, kode app tidak berubah.
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+  batch:
+    timeout: 2s
+    send_batch_size: 512
+  # Lapis kedua anti-PII: buang atribut yang tidak boleh keluar dari app.
+  attributes/drop_pii:
+    actions:
+      - key: user.pin
+        action: delete
+      - key: user.password
+        action: delete
+      - key: customer.account_number
+        action: delete
+      - key: customer.card_number
+        action: delete
+      - key: customer.nik
+        action: delete
+      - key: db.user
+        action: delete
+      - key: db.statement
+        action: delete
+      - key: session.secret
+        action: delete
+      - key: http.request.header.authorization
+        action: delete
+      - key: http.request.header.cookie
+        action: delete
+      - key: http.request.header.x_api_key
+        action: delete
+      - key: http.response.header.set_cookie
+        action: delete
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+  # Tanpa namespace: nama metrik tetap sama dengan yang dipakai alert-rules.yml
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+    send_timestamps: true
+    metric_expiration: 180m
+    resource_to_telemetry_conversion:
+      enabled: true
+
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+
+  debug:
+    verbosity: basic
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/drop_pii, batch]
+      exporters: [otlp/jaeger]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/drop_pii, batch]
+      exporters: [prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/drop_pii, batch]
+      exporters: [otlphttp/loki]
