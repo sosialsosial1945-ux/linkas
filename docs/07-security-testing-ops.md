@@ -169,6 +169,54 @@
 - **Target**: **RPO ≤ 24 jam**, **RTO ≤ 2 jam**.
 - **Uji Restore**: Wajib dites 1× sebelum rilis penuh ke database staging, lalu dijadwalkan ulang tiap 3 bulan.
 
+### Menjalankan backup (`infra/scripts/backup-db.sh`)
+
+Prasyarat di server: `pg_dump` (versi mayor >= database), `openssl`, dan `aws` CLI.
+
+Pasang cron 01:00 WIB dengan file env `chmod 600` (jangan menaruh secret di crontab):
+
+```bash
+sudo install -d -m 700 -o linkkas -g linkkas /var/lib/linkkas
+# /etc/cron.d/linkkas-backup
+CRON_TZ=Asia/Jakarta
+0 1 * * * linkkas set -a; . /etc/linkkas/backup.env; set +a; /opt/linkkas/infra/scripts/backup-db.sh >> /var/log/linkkas-backup.log 2>&1
+```
+
+Script menulis epoch sukses terakhir ke `BACKUP_STATE_FILE`
+(default `/var/lib/linkkas/backup-last-success`). Aplikasi membaca file itu
+tiap 5 menit dan melaporkannya sebagai `linkkas_backup_last_success_timestamp_seconds`,
+sumber alert **LinkKasBackupHarianTidakJalan** (> 26 jam tanpa sukses).
+Kalau file belum pernah ada, gauge tetap `0` dan alert memang menyala.
+
+### Runbook restore (target RTO <= 2 jam)
+
+1. **Tentukan arsip.** `aws s3 ls s3://$BACKUP_BUCKET/daily/ --endpoint-url $STORAGE_ENDPOINT`
+   (arsip bulanan di prefix `monthly/`). Nama file memakai UTC, jadi arsip
+   01:00 WIB tanggal 29 Nov tertulis `linkkas-20261128T180000Z.sql.gz.enc`.
+2. **Unduh.** `aws s3 cp s3://$BACKUP_BUCKET/daily/<nama>.sql.gz.enc . --endpoint-url $STORAGE_ENDPOINT`
+3. **Dekripsi + ekstrak.**
+   ```bash
+   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+     -pass env:BACKUP_ENCRYPTION_PASSPHRASE \
+     -in <nama>.sql.gz.enc | gunzip > restore.sql
+   ```
+4. **Siapkan database kosong** (jangan menimpa database yang sedang jalan):
+   `createdb linkkas_restore` lalu `psql linkkas_restore -f restore.sql`.
+5. **Verifikasi jumlah baris** per tabel terhadap produksi sebelum dipakai:
+   ```sql
+   SELECT relname, n_live_tup FROM pg_stat_user_tables ORDER BY relname;
+   ```
+   Cek juga invarian uang `2.4`: `SUM(net_profit)` transaksi `POSTED` dan
+   `SUM(amount)` pengeluaran `ACTIVE` harus cocok dengan laporan terakhir.
+6. **Alihkan aplikasi** dengan mengganti `DATABASE_URL` ke database hasil
+   restore, lalu restart proses Node. Database lama **jangan dihapus** sampai
+   Owner mengonfirmasi angka laporan sudah benar.
+7. **Catat di log keputusan** (`docs/01-prd.md`): waktu insiden, arsip yang
+   dipakai, dan selisih data yang hilang (RPO nyata).
+
+> Backup yang belum pernah di-restore dianggap tidak ada. Uji restore pertama
+> adalah bagian dari `T-018`, bukan opsional.
+
 ## 9.6 Runbook Insiden (4 Skenario Utama)
 1. **Aplikasi Tidak Bisa Dibuka**: Cek status provider hosting & DB → cek `/api/health` → jika karena deploy baru, lakukan instant rollback → kabari 6 gerai di grup WA untuk catat sementara di kertas lalu input ulang saat pulih.
 2. **Pegawai Lupa / Salah Input Transaksi Kemarin**: Pegawai lapor Owner → jika transaksi sudah tercatat tapi salah nominal, ajukan batal (`PENDING_VOID`) → Owner Approve (`VOIDED`) → catat ulang transaksi yang benar dengan catatan referensi (atau Owner catat langsung).
