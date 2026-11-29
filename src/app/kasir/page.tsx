@@ -60,10 +60,11 @@ export default function KasirHomePage() {
   const ledger = summary?.ledger ?? null;
   const todayNetProfit = ledger?.grossProfit ?? 0;
   const activeCount = ledger?.postedCount ?? 0;
-  // Keputusan 29 Nov 2026: tanpa saldo berjalan; yang tampil arus hari ini (`BR-18`).
-  const physicalCashToday = ledger?.physicalCashNetDelta ?? 0;
+  // Keputusan 29 Nov 2026: tanpa saldo berjalan; kartu menampilkan rincian perputaran
+  // hari ini per metode bayar (`BR-08`): Tunai vs Non tunai (transfer, QRIS, debit EDC).
+  const cashToday = ledger?.turnoverCash ?? 0;
   const nonCashToday = ledger
-    ? ledger.nonCashTransfer + ledger.nonCashQris + ledger.nonCashDebitEdc
+    ? ledger.turnoverTransfer + ledger.turnoverQris + ledger.turnoverDebitEdc
     : 0;
 
   const lastTemplate = summary?.lastPostedTxTemplate ?? null;
@@ -93,18 +94,15 @@ export default function KasirHomePage() {
           <div className="rounded-xl border border-white/15 bg-white/14 p-3 backdrop-blur-md">
             <div className="flex items-center gap-1.5 text-[11px] text-sky-100/90">
               <Banknote className="h-3.5 w-3.5 text-emerald-300" />
-              <span>Kas fisik hari ini</span>
+              <span>Tunai</span>
             </div>
-            <p className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
-              {physicalCashToday > 0 ? "+" : ""}
-              {formatRp(physicalCashToday)}
-            </p>
+            <p className="mt-1 font-mono text-sm font-bold text-white tabular-nums">{formatRp(cashToday)}</p>
           </div>
 
           <div className="rounded-xl border border-white/15 bg-white/14 p-3 backdrop-blur-md">
             <div className="flex items-center gap-1.5 text-[11px] text-sky-100/90">
               <CreditCard className="h-3.5 w-3.5 text-sky-200" />
-              <span>Non-tunai hari ini</span>
+              <span>Non tunai</span>
             </div>
             <p className="mt-1 font-mono text-sm font-bold text-white tabular-nums">{formatRp(nonCashToday)}</p>
           </div>

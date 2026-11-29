@@ -262,13 +262,13 @@ export default function OwnerDashboardPage() {
           </div>
 
           <div className="flex items-center gap-4">
-            <LinkasDonutRing percentage={nonCashPct} primaryColor={isDark ? "#3898F0" : "#00529C"} label="Non-tunai" />
+            <LinkasDonutRing percentage={nonCashPct} primaryColor={isDark ? "#3898F0" : "#00529C"} label="Non tunai" />
 
             <div className="min-w-0 flex-1 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 truncate text-slate-600 dark:text-slate-300">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-[#00529C] dark:bg-[#3898F0]" />
-                  Non-tunai
+                  Non tunai
                 </span>
                 <span className="shrink-0 font-mono font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(kpi?.totalNonCash ?? 0)}</span>
               </div>
@@ -451,7 +451,7 @@ export default function OwnerDashboardPage() {
                   <th className="px-2 py-2.5 text-right">Trx</th>
                   <th className="px-2 py-2.5 text-right">Omzet</th>
                   <th className="px-2 py-2.5 text-right">Laba Bersih</th>
-                  <th className="px-2 py-2.5 text-right">Tunai / Non-tunai</th>
+                  <th className="px-2 py-2.5 text-right">Tunai / Non tunai</th>
                   <th className="py-2.5 pl-2 text-right">Status</th>
                 </tr>
               </thead>

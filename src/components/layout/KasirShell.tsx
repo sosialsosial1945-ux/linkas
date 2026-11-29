@@ -105,7 +105,7 @@ interface KasirShellProps {
  * (kontainer HP 430px, header kompak, nav bawah 5 slot dengan tombol `+`
  * di tengah, sheet transaksi / batal / pelunasan, dan struk digital).
  * Data berasal dari API Rust; tab menjadi route Next (`/kasir`, `/riwayat`,
- * `/biaya`, `/piutang`).
+ * `/pengeluaran`, `/piutang`).
  */
 export function KasirShell({ children }: KasirShellProps) {
   const router = useRouter();
@@ -576,10 +576,10 @@ export function KasirShell({ children }: KasirShellProps) {
     );
   }
 
-  const activeTab: "kasir" | "riwayat" | "biaya" | "piutang" = pathname.startsWith("/kasir/riwayat")
+  const activeTab: "kasir" | "riwayat" | "pengeluaran" | "piutang" = pathname.startsWith("/kasir/riwayat")
     ? "riwayat"
-    : pathname.startsWith("/kasir/biaya")
-      ? "biaya"
+    : pathname.startsWith("/kasir/pengeluaran")
+      ? "pengeluaran"
       : pathname.startsWith("/kasir/piutang")
         ? "piutang"
         : "kasir";
@@ -684,9 +684,9 @@ export function KasirShell({ children }: KasirShellProps) {
               </span>
             </div>
 
-            <Link href="/kasir/biaya" aria-current={activeTab === "biaya" ? "page" : undefined} className={navItemClass("biaya")}>
+            <Link href="/kasir/pengeluaran" aria-current={activeTab === "pengeluaran" ? "page" : undefined} className={navItemClass("pengeluaran")}>
               <Wallet className="h-5 w-5" />
-              <span className="text-[10px] leading-none">Biaya</span>
+              <span className="text-[10px] leading-none">Pengeluaran</span>
             </Link>
 
             <Link
