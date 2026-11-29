@@ -339,8 +339,7 @@ export default function LoginPage() {
             <div className="flex flex-col items-center gap-3.5 text-center">
               <LinkasIllustration name="verifikasi-pin" alt="Ilustrasi verifikasi keamanan LinKas" size="lg" />
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Demi keamanan kas gerai, reset PIN 6 digit pegawai hanya dapat dilakukan oleh Owner melalui menu{" "}
-                <strong>Pengaturan → Akun Pegawai</strong>.
+                Minta PIN dan ID yang baru ke Owner, ya.
               </p>
             </div>
 
