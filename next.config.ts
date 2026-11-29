@@ -1,7 +1,25 @@
+import { execSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
+
+/**
+ * Versi build yang ditanam ke bundle klien & server (`NEXT_PUBLIC_APP_VERSION`).
+ * Di CI/Docker diisi dari `APP_VERSION` (= SHA commit); lokal memakai SHA git;
+ * fallback stempel waktu. Dipakai `PwaRegistrar` untuk mendeteksi versi baru
+ * lewat `/app-version` dan memuat ulang aplikasi yang sudah terpasang (PWA).
+ */
+function resolveAppVersion(): string {
+  const fromEnv = process.env.APP_VERSION?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    return execSync("git rev-parse --short=12 HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return `local-${Date.now().toString(36)}`;
+  }
+}
+const appVersion = resolveAppVersion();
 
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -23,6 +41,9 @@ const contentSecurityPolicy = [
 const nextConfig: NextConfig = {
   // Single-VPS Node deployment (docs/09 bagian 1.2)
   output: "standalone",
+  env: {
+    NEXT_PUBLIC_APP_VERSION: appVersion,
+  },
   // Kunci root workspace ke folder proyek. Tanpa ini Next bisa memilih
   // lockfile lain di luar proyek (misal di home directory) sebagai root,
   // lalu output standalone bersarang salah path dan build gagal.
@@ -75,6 +96,13 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/api/(.*)",
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0" },
+          { key: "Pragma", value: "no-cache" },
+        ],
+      },
+      {
+        source: "/app-version",
         headers: [
           { key: "Cache-Control", value: "no-store, max-age=0" },
           { key: "Pragma", value: "no-cache" },

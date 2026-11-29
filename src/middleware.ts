@@ -98,7 +98,13 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  // Dokumen HTML tidak boleh disajikan dari cache lama agar deploy baru langsung
+  // terpakai oleh PWA yang sudah terpasang (aset berhash tetap immutable).
+  if (request.method === "GET" && (request.headers.get("accept") ?? "").includes("text/html")) {
+    response.headers.set("Cache-Control", "no-cache, must-revalidate");
+  }
+  return response;
 }
 
 export const config = {

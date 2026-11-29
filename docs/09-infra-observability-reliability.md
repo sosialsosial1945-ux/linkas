@@ -49,6 +49,15 @@ Semua angka di atas **perkiraan**: volume transaksi per gerai belum diukur (liha
 
 ---
 
+### 1.4 Pembaruan otomatis aplikasi terpasang (PWA)
+
+Alur rilis: push ke `main` → CI (`ci.yml`) → `docker-publish.yml` membangun image `linkas-web` & `linkas-api` ke GHCR dengan `--build-arg APP_VERSION=<sha>` → Railway (service image dengan *auto updates: latest tag, as soon as ready*) menarik image baru. Agar HP penjaga/Owner yang sudah memasang PWA ikut terbarui tanpa instal ulang:
+
+- `next.config.ts` menanam `NEXT_PUBLIC_APP_VERSION` (= `APP_VERSION` dari CI, atau SHA git lokal) ke bundle klien & server; `GET /app-version` (no-store) mengembalikan versi yang sedang disajikan.
+- `PwaRegistrar` membandingkan versi bundle dengan `/app-version` saat aplikasi dibuka, kembali aktif, dan tiap 5 menit. Bila berbeda: muat ulang langsung saat baru dibuka atau lama di latar belakang; saat sedang dipakai tampilkan bilah "Versi baru LinKas sudah siap · Muat Ulang" dan muat ulang otomatis begitu aplikasi ditinggal (agar input transaksi tidak hilang). `sessionStorage` mencegah muat ulang berulang bila cache masih menyajikan bundle lama.
+- `middleware.ts` memberi `Cache-Control: no-cache, must-revalidate` pada dokumen HTML; aset `/_next/static` tetap immutable berhash. Service worker (`public/sw.js`) hanya meng-cache aset brand dan selalu network-first untuk navigasi, didaftarkan dengan `updateViaCache: "none"`.
+
+
 ## 2. Stack Observability (logs, metrics, traces, error)
 
 ```mermaid
