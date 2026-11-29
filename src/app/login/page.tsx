@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Download,
   Eye,
   EyeOff,
   HelpCircle,
@@ -40,6 +41,38 @@ export default function LoginPage() {
   // BR-19: HP lama diarahkan ke sini dengan ?info=perangkat-lain saat akun masuk di HP lain.
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  // PWA: tombol "Download LinKas" (prompt pasang di Android/Chrome, panduan manual di iPhone)
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+  const [isIos, setIsIos] = useState(false);
+
+  useEffect(() => {
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setIsStandalone(standalone);
+    setIsIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
+    const onInstalled = () => setIsStandalone(true);
+    window.addEventListener("linkas:pwa-installed", onInstalled);
+    return () => window.removeEventListener("linkas:pwa-installed", onInstalled);
+  }, []);
+
+  const handleInstallClick = async () => {
+    const prompt = window.__linkasInstallPrompt;
+    if (prompt) {
+      try {
+        await prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice.outcome === "accepted") {
+          window.__linkasInstallPrompt = null;
+          return;
+        }
+      } catch {
+        // prompt sudah pernah dipakai / ditolak browser: jatuh ke panduan manual
+      }
+    }
+    setInstallGuideOpen(true);
+  };
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [demoBusyRole, setDemoBusyRole] = useState<UserRole | null>(null);
 
@@ -130,7 +163,19 @@ export default function LoginPage() {
   return (
     <div className="linkas-mobile-backdrop flex min-h-screen justify-center text-[#14253B] dark:text-slate-100 sm:items-center sm:px-4 sm:py-6">
       <div className="linkas-login-surface flex min-h-screen w-full flex-col overflow-hidden sm:min-h-[790px] sm:max-w-[420px] sm:rounded-[30px] sm:border sm:border-white/75 sm:shadow-[0_24px_60px_-15px_rgba(0,82,156,0.22)] sm:dark:border-white/12 dark:sm:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)]">
-        <header className="flex h-14 shrink-0 items-center justify-end px-5">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 px-5">
+          {isStandalone ? (
+            <span />
+          ) : (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-white/80 bg-white/75 px-3.5 text-xs font-semibold text-[#00529C] shadow-2xs backdrop-blur-md transition-colors hover:bg-white dark:border-white/12 dark:bg-white/[0.07] dark:text-[#60B2FF] dark:hover:bg-white/12"
+            >
+              <Download className="h-4 w-4" />
+              <span>Download LinKas</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleTheme}
@@ -294,6 +339,61 @@ export default function LoginPage() {
           </div>
         </main>
       </div>
+
+      {installGuideOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="linkas-install-title"
+          onClick={() => setInstallGuideOpen(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full space-y-4 rounded-t-3xl border border-[#00529C]/12 bg-white p-6 dark:border-white/10 dark:bg-[#111C2E] sm:max-w-[440px] sm:rounded-2xl"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Download className="h-5 w-5 text-[#00529C] dark:text-[#60B2FF]" />
+                <h2 id="linkas-install-title" className="font-display text-base font-bold text-[#14253B] dark:text-white">
+                  Pasang LinKas di layar utama
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInstallGuideOpen(false)}
+                aria-label="Tutup panduan pasang"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              LinKas tidak perlu diunduh dari Play Store atau App Store. Tambahkan ke layar utama HP Anda agar terbuka seperti aplikasi biasa.
+            </p>
+            {isIos ? (
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm text-[#14253B] dark:text-slate-100">
+                <li>Buka halaman ini di <strong>Safari</strong>.</li>
+                <li>Klik tombol <strong>Bagikan</strong> (kotak dengan panah ke atas) di bagian bawah layar.</li>
+                <li>Pilih <strong>Tambah ke Layar Utama</strong>, lalu ketuk <strong>Tambah</strong>.</li>
+              </ol>
+            ) : (
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm text-[#14253B] dark:text-slate-100">
+                <li>Buka halaman ini di <strong>Chrome</strong>.</li>
+                <li>Klik menu titik tiga di pojok kanan atas.</li>
+                <li>Pilih <strong>Tambahkan ke layar utama</strong> atau <strong>Instal aplikasi</strong>, lalu konfirmasi.</li>
+              </ol>
+            )}
+            <button
+              type="button"
+              onClick={() => setInstallGuideOpen(false)}
+              className="h-11 w-full cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] dark:bg-[#0066C0]"
+            >
+              Oke, Mengerti
+            </button>
+          </div>
+        </div>
+      )}
 
       {helpOpen && (
         <div
