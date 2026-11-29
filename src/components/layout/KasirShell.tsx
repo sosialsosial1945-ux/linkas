@@ -785,12 +785,12 @@ export function KasirShell({ children }: KasirShellProps) {
           </header>
 
           {/* Konten tab */}
-          <main className="flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-28">{children}</main>
+          <main className="flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:pb-28">{children}</main>
 
           {/* Nav bawah 5 slot dengan tombol + di tengah */}
           <nav
             aria-label="Navigasi bawah kasir"
-            className="absolute inset-x-0 bottom-0 z-30 grid h-[68px] grid-cols-5 items-center border-t border-white/80 bg-white/85 px-1 backdrop-blur-xl dark:border-white/10 dark:bg-[#0D1A2F]/88"
+            className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 items-center border-t pb-[env(safe-area-inset-bottom)] sm:absolute sm:h-[68px] sm:pb-0 border-white/80 bg-white/85 px-1 backdrop-blur-xl dark:border-white/10 dark:bg-[#0D1A2F]/88"
           >
             <Link href="/kasir" aria-current={activeTab === "kasir" ? "page" : undefined} className={navItemClass("kasir")}>
               <Receipt className="h-5 w-5" />
