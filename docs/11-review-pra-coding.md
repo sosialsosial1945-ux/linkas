@@ -37,6 +37,7 @@ Coding **siap jalan penuh** mulai `T-001`, `T-019`, `T-020`, lalu langsung **`T-
 | :--- | :--- | :--- |
 | Rumus tarif prototype (`baseAdmin + tier × tierFee + antar bank`) | **Ikut prototype** — jadi mode ke-4 `TIER_STEP` di `BR-01` | Migrasi `0001_tier_step_tariff_provider`; `backend/src/domain/tariff.rs`; `/profit-rules/quote` menerima `provider`; `transactions.provider` |
 | Saldo kas fisik & non-tunai per gerai di prototype | **Tidak masuk v1** (tetap ikut dokumen) | Kartu kasir menampilkan arus hari ini (`BR-18`), bukan saldo berjalan |
+| **Koreksi sore hari**: rumus bertingkat kasir prototype (+per kelipatan, +antar bank, −biaya bank) | **Dibatalkan** — Owner menentukan tarif per rentang nominal; total = pokok + tarif; tanpa tambahan otomatis | Seed memakai `FLAT_TIER` per layanan/rentang; `products.default_cost_amount` & `interbank_extra_cost` = 0; `TIER_STEP` tetap ada di kode untuk opsi Owner ke depan; UI menyembunyikan "Potongan biaya bank" & label "Tarif Antar Bank" saat Rp0 |
 
 ## Dicek ulang saat `T-001`
 - Versi terbaru Next.js, React, Drizzle, dan model Gemini (`gemini-2.5-flash` bisa sudah diganti). Pin versi yang benar-benar ada saat setup.

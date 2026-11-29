@@ -2,9 +2,10 @@
  * Seed data uji LinKas (`T-002`, diperbarui 29 Nov 2026 mengikuti prototype RapiUI).
  *
  * Isi: 6 gerai, 1 Owner + 6 pegawai, 6 layanan BRILink dengan kelompok provider
- * (bank / e-wallet / biller / operator), tarif mode `TIER_STEP` (admin dasar +
- * biaya per kelipatan nominal + tambahan antar bank), lalu 30 hari transaksi,
- * pengeluaran, pembatalan, dan Uang Belum Kembali.
+ * (bank / e-wallet / biller / operator), tabel tarif `FLAT_TIER` per rentang
+ * nominal yang ditentukan Owner (keputusan 29 Nov 2026: pelanggan bayar
+ * pokok + tarif, tanpa tambahan otomatis; biaya bank & antar bank Rp0),
+ * lalu 30 hari transaksi, pengeluaran, pembatalan, dan Uang Belum Kembali.
  *
  * Perintah:
  *   npm run db:seed              -> kosongkan lalu isi ulang data uji
@@ -113,8 +114,8 @@ const PRODUCT_SEED: ProductSeed[] = [
     providerGroup: "BANK",
     providerLabel: "Bank Tujuan",
     defaultChannel: "EDC_FISIK",
-    defaultCostAmount: 1_500,
-    interbankExtraCost: 2_500,
+    defaultCostAmount: 0,
+    interbankExtraCost: 0,
     accent: "sky",
     isFavorite: true,
     sortOrder: 10,
@@ -128,8 +129,8 @@ const PRODUCT_SEED: ProductSeed[] = [
     providerGroup: "BANK",
     providerLabel: "Bank Kartu / Sumber",
     defaultChannel: "EDC_FISIK",
-    defaultCostAmount: 1_500,
-    interbankExtraCost: 3_000,
+    defaultCostAmount: 0,
+    interbankExtraCost: 0,
     accent: "emerald",
     isFavorite: true,
     sortOrder: 20,
@@ -143,7 +144,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     providerGroup: "EWALLET",
     providerLabel: "Pilih E-Wallet",
     defaultChannel: "BRILINK_MOBILE",
-    defaultCostAmount: 1_000,
+    defaultCostAmount: 0,
     interbankExtraCost: 0,
     accent: "cyan",
     isFavorite: true,
@@ -158,8 +159,8 @@ const PRODUCT_SEED: ProductSeed[] = [
     providerGroup: "BANK",
     providerLabel: "Bank Tujuan Setor",
     defaultChannel: "EDC_FISIK",
-    defaultCostAmount: 1_000,
-    interbankExtraCost: 2_000,
+    defaultCostAmount: 0,
+    interbankExtraCost: 0,
     accent: "blue",
     isFavorite: true,
     sortOrder: 40,
@@ -173,7 +174,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     providerGroup: "BILLER",
     providerLabel: "Jenis Tagihan",
     defaultChannel: "BRILINK_MOBILE",
-    defaultCostAmount: 1_500,
+    defaultCostAmount: 0,
     interbankExtraCost: 0,
     accent: "amber",
     isFavorite: true,
@@ -188,7 +189,7 @@ const PRODUCT_SEED: ProductSeed[] = [
     providerGroup: "OPERATOR",
     providerLabel: "Operator Seluler",
     defaultChannel: "BRILINK_MOBILE",
-    defaultCostAmount: 500,
+    defaultCostAmount: 0,
     interbankExtraCost: 0,
     accent: "violet",
     isFavorite: true,
@@ -197,41 +198,43 @@ const PRODUCT_SEED: ProductSeed[] = [
 ];
 
 /**
- * Tarif `TIER_STEP` (`BR-01`, keputusan 29 Nov 2026):
- * admin = profitAmount + floor((nominal-1)/tierStep) × tierFee (+ interbankProfitAdd bila bukan BRI).
+ * Tabel tarif `FLAT_TIER` per rentang nominal (`BR-01` mode 1).
+ * Angka di bawah hanya contoh awal — Owner mengubahnya di Pengaturan.
+ * Pelanggan membayar pokok + tarif; laba bersih = tarif (biaya bank Rp0).
  */
 type RuleSeed = Omit<NewProfitRule, "id" | "productId"> & { productCode: string };
 
-const TIER = (
-  productCode: string,
-  base: number,
-  step: number,
-  fee: number,
-  interbankAdd: number
-): RuleSeed => ({
+const FLAT = (productCode: string, min: number, max: number, tarif: number): RuleSeed => ({
   productCode,
-  calcMode: "TIER_STEP",
-  minAmount: 1_000,
-  maxAmount: 500_000_000,
-  profitAmount: base,
-  tierStep: step,
-  tierFee: fee,
-  interbankProfitAdd: interbankAdd,
+  calcMode: "FLAT_TIER",
+  minAmount: min,
+  maxAmount: max,
+  profitAmount: tarif,
   roundingUnit: 1,
 });
 
+/** Tangga tarif transaksi perbankan (transfer, tarik, setor). */
+const BANK_LADDER = (productCode: string): RuleSeed[] => [
+  FLAT(productCode, 1_000, 500_000, 5_000),
+  FLAT(productCode, 500_001, 1_000_000, 10_000),
+  FLAT(productCode, 1_000_001, 2_000_000, 15_000),
+  FLAT(productCode, 2_000_001, 5_000_000, 20_000),
+  FLAT(productCode, 5_000_001, 500_000_000, 25_000),
+];
+
 const GLOBAL_RULES: RuleSeed[] = [
-  TIER("TRANSFER_BANK", 5_000, 1_000_000, 2_000, 5_000),
-  TIER("TARIK_TUNAI", 5_000, 500_000, 2_500, 5_000),
-  TIER("TOPUP_EWALLET", 3_000, 500_000, 1_500, 0),
-  TIER("SETOR_TUNAI", 5_000, 1_000_000, 2_000, 5_000),
-  TIER("BAYAR_TAGIHAN", 4_000, 2_000_000, 1_000, 0),
-  TIER("PULSA_PAKET", 2_500, 200_000, 1_000, 0),
+  ...BANK_LADDER("TRANSFER_BANK"),
+  ...BANK_LADDER("TARIK_TUNAI"),
+  ...BANK_LADDER("SETOR_TUNAI"),
+  FLAT("TOPUP_EWALLET", 1_000, 500_000, 3_000),
+  FLAT("TOPUP_EWALLET", 500_001, 500_000_000, 5_000),
+  FLAT("BAYAR_TAGIHAN", 1_000, 500_000_000, 4_000),
+  FLAT("PULSA_PAKET", 1_000, 500_000_000, 2_500),
 ];
 
 /** Tarif khusus gerai: menguji fallback outlet -> global di `BR-01`. */
 const OUTLET_RULES: Record<string, RuleSeed[]> = {
-  G3: [TIER("TARIK_TUNAI", 6_000, 500_000, 3_000, 5_000)],
+  G3: [FLAT("TARIK_TUNAI", 1_000, 500_000, 6_000)],
 };
 
 // Bobot pemilihan layanan supaya distribusi mirip gerai sungguhan.

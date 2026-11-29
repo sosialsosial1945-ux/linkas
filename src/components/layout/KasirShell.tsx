@@ -82,10 +82,18 @@ interface FeePreview {
   bankFee: number;
   netProfit: number;
   isInterbank: boolean;
+  interbankSurcharge: number;
   loading: boolean;
 }
 
-const ZERO_FEE: FeePreview = { adminFee: 0, bankFee: 0, netProfit: 0, isInterbank: false, loading: false };
+const ZERO_FEE: FeePreview = {
+  adminFee: 0,
+  bankFee: 0,
+  netProfit: 0,
+  isInterbank: false,
+  interbankSurcharge: 0,
+  loading: false,
+};
 
 interface KasirShellProps {
   children: React.ReactNode;
@@ -264,6 +272,7 @@ export function KasirShell({ children }: KasirShellProps) {
             bankFee: q.costAmount,
             netProfit: q.netProfit,
             isInterbank: q.isInterbank,
+            interbankSurcharge: q.interbankSurcharge ?? 0,
             loading: false,
           })
         )
@@ -684,7 +693,7 @@ export function KasirShell({ children }: KasirShellProps) {
                     <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
                       {providerLabelFor(selectedProduct)}
                     </label>
-                    {fee.isInterbank && (
+                    {fee.isInterbank && fee.interbankSurcharge > 0 && (
                       <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
                         Tarif Antar Bank
                       </span>
@@ -815,12 +824,14 @@ export function KasirShell({ children }: KasirShellProps) {
                       {formatRp(fee.adminFee)}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 dark:text-slate-300">Potongan biaya bank</span>
-                    <span className="font-mono text-slate-500 tabular-nums dark:text-slate-400">
-                      -{formatRp(fee.bankFee)}
-                    </span>
-                  </div>
+                  {fee.bankFee > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-600 dark:text-slate-300">Potongan biaya bank</span>
+                      <span className="font-mono text-slate-500 tabular-nums dark:text-slate-400">
+                        -{formatRp(fee.bankFee)}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between border-t border-emerald-200/80 pt-1.5 font-semibold dark:border-emerald-500/20">
                     <span className="text-[#15803D] dark:text-emerald-400">Keuntungan bersih</span>
                     <span className="font-mono text-[#15803D] tabular-nums dark:text-emerald-400">

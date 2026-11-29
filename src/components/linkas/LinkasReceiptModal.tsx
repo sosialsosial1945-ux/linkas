@@ -227,10 +227,12 @@ export function LinkasReceiptModal({ tx, onClose, onNotify }: LinkasReceiptModal
                 {formatRp(tx.adminFee)}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Potongan Biaya Bank</span>
-              <span className="font-mono text-slate-500 tabular-nums dark:text-slate-400">-{formatRp(tx.bankFee)}</span>
-            </div>
+            {tx.bankFee > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">Potongan Biaya Bank</span>
+                <span className="font-mono text-slate-500 tabular-nums dark:text-slate-400">-{formatRp(tx.bankFee)}</span>
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-2 border-t border-dashed border-slate-200 pt-2.5 dark:border-slate-700">
               <span className="font-semibold text-[#15803D] dark:text-emerald-400">Laba Bersih Gerai</span>

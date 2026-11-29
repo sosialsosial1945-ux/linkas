@@ -193,6 +193,9 @@ pub struct ProfitQuoteResponse {
     /// Biaya bank efektif (sudah termasuk tambahan antar bank bila ada).
     pub cost_amount: i64,
     pub is_interbank: bool,
+    /// Total tambahan yang benar-benar diterapkan karena antar bank
+    /// (tambahan admin + tambahan biaya bank). 0 bila tarif tidak membedakan bank.
+    pub interbank_surcharge: i64,
     pub provider: Option<String>,
 }
 
@@ -909,6 +912,16 @@ pub async fn quote_profit_handler(
             }
             None => (0, None, None),
         };
+    // Selisih terhadap perhitungan "seolah sesama BRI" = tambahan antar bank yang nyata.
+    let profit_without_interbank = if is_interbank {
+        resolve_profit(&rules, lookup_outlet, q.product_id, q.amount, false)
+            .map(|(p, _)| p)
+            .unwrap_or(0)
+    } else {
+        profit_amount
+    };
+    let interbank_surcharge = (profit_amount - profit_without_interbank).max(0)
+        + (cost_amount - product.default_cost_amount.max(0)).max(0);
 
     let amounts = compute_transaction_amounts(q.amount, profit_amount, cost_amount)?;
 
@@ -925,6 +938,7 @@ pub async fn quote_profit_handler(
             cash_flow_direction: product.cash_flow_direction,
             cost_amount: amounts.cost_amount,
             is_interbank,
+            interbank_surcharge,
             provider,
         },
     }))

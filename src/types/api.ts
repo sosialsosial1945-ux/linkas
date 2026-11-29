@@ -90,6 +90,8 @@ export interface ProfitQuoteDto {
   /** Biaya bank efektif (sudah termasuk tambahan antar bank bila ada). */
   costAmount: number;
   isInterbank: boolean;
+  /** Tambahan antar bank yang benar-benar diterapkan (admin + biaya bank); 0 bila tarif tidak membedakan bank. */
+  interbankSurcharge: number;
   provider: string | null;
 }
 
