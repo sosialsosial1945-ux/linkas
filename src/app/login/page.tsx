@@ -375,7 +375,7 @@ export default function LoginPage() {
               <ol className="list-decimal space-y-1.5 pl-5 text-sm text-[#14253B] dark:text-slate-100">
                 <li>Buka halaman ini di <strong>Safari</strong>.</li>
                 <li>Klik tombol <strong>Bagikan</strong> (kotak dengan panah ke atas) di bagian bawah layar.</li>
-                <li>Pilih <strong>Tambah ke Layar Utama</strong>, lalu ketuk <strong>Tambah</strong>.</li>
+                <li>Pilih <strong>Tambah ke Layar Utama</strong>, lalu klik <strong>Tambah</strong>.</li>
               </ol>
             ) : (
               <ol className="list-decimal space-y-1.5 pl-5 text-sm text-[#14253B] dark:text-slate-100">
