@@ -9,7 +9,6 @@ import {
   KeyRound,
   Monitor,
   Moon,
-  ShieldCheck,
   Smartphone,
   Sun,
   X,
@@ -41,7 +40,6 @@ export default function LoginPage() {
   // BR-19: HP lama diarahkan ke sini dengan ?info=perangkat-lain saat akun masuk di HP lain.
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [demoBusyRole, setDemoBusyRole] = useState<UserRole | null>(null);
 
@@ -293,16 +291,6 @@ export default function LoginPage() {
                 })}
               </div>
             </section>
-
-            <footer className="text-center text-[11px] text-slate-500 dark:text-slate-400">
-              <button
-                type="button"
-                onClick={() => setPrivacyOpen(true)}
-                className="cursor-pointer underline underline-offset-2 hover:text-[#00529C] dark:hover:text-slate-200"
-              >
-                Kebijakan Privasi Internal (UU PDP)
-              </button>
-            </footer>
           </div>
         </main>
       </div>
@@ -354,54 +342,6 @@ export default function LoginPage() {
         </div>
       )}
 
-      {privacyOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="linkas-privacy-title"
-          onClick={() => setPrivacyOpen(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full space-y-4 rounded-t-3xl border border-[#00529C]/12 bg-white p-6 dark:border-white/10 dark:bg-[#111C2E] sm:max-w-[440px] sm:rounded-2xl"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-[#15803D] dark:text-emerald-400" />
-                <h2 id="linkas-privacy-title" className="font-display text-base font-bold text-[#14253B] dark:text-white">
-                  Kebijakan Privasi Internal (UU PDP)
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPrivacyOpen(false)}
-                aria-label="Tutup privasi"
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="space-y-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              <p>
-                LinKas mencatat data transaksi harian, pengeluaran operasional, piutang gerai, dan jejak audit
-                persetujuan pembatalan khusus untuk operasional internal pemilik agen BRILink.
-              </p>
-              <p>
-                Akses data dibatasi berdasarkan peran (Pegawai hanya melihat gerainya sendiri; Owner memantau seluruh
-                gerai). Arsip pembatalan bersifat permanen dan tidak dapat dihapus.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPrivacyOpen(false)}
-              className="h-11 w-full cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] dark:bg-[#0066C0]"
-            >
-              Tutup
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
