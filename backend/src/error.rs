@@ -36,6 +36,8 @@ pub enum AppError {
         minutes_remaining: i64,
     },
     Unauthorized,
+    /// `BR-19`: sesi dicabut karena akun masuk di perangkat lain.
+    SessionReplaced,
     Forbidden,
     Validation {
         message: String,
@@ -154,6 +156,13 @@ impl IntoResponse for AppError {
                 "UNAUTHORIZED",
                 "Sesi Anda sudah berakhir. Silakan masuk lagi, ya.".to_string(),
                 None,
+            ),
+            AppError::SessionReplaced => (
+                StatusCode::UNAUTHORIZED,
+                "SESSION_REPLACED",
+                "Akun Anda baru saja masuk di perangkat lain, jadi perangkat ini keluar otomatis. Satu akun penjaga hanya bisa aktif di satu HP."
+                    .to_string(),
+                Some("CP-023"),
             ),
             AppError::Forbidden => (
                 StatusCode::FORBIDDEN,

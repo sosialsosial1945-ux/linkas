@@ -118,8 +118,33 @@ impl FromRequestParts<AppState> for AuthUser {
         )
         .bind(&token_hash)
         .fetch_optional(pool)
-        .await?
-        .ok_or(AppError::Unauthorized)?;
+        .await?;
+
+        let Some(row) = row else {
+            // BR-19: bila sesi ini dicabut karena akun masuk di perangkat lain,
+            // beri kode khusus agar HP lama bisa menjelaskan ke penjaga.
+            let replaced: Option<bool> = sqlx::query_scalar(
+                "SELECT EXISTS (
+                     SELECT 1 FROM user_sessions s2
+                     WHERE s2.user_id = s.user_id
+                       AND s2.id <> s.id
+                       AND s2.revoked_at IS NULL
+                       AND s2.expires_at > NOW()
+                       AND s2.created_at >= s.revoked_at
+                 )
+                 FROM user_sessions s
+                 WHERE s.token_hash = $1 AND s.revoked_at IS NOT NULL
+                 LIMIT 1",
+            )
+            .bind(&token_hash)
+            .fetch_optional(pool)
+            .await?;
+            return Err(if replaced == Some(true) {
+                AppError::SessionReplaced
+            } else {
+                AppError::Unauthorized
+            });
+        };
 
         // BR-16: akun nonaktif langsung ditolak meski session row belum kedaluwarsa
         if !row.is_active {

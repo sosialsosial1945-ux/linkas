@@ -212,7 +212,7 @@ Seluruh teks antarmuka LinkKas wajib mematuhi panduan ini agar suara produk kons
 
 ---
 
-## 4.8 Inventaris Copy (`CP-001` s.d. `CP-022`) — Sesuai Panduan `4.7`
+## 4.8 Inventaris Copy (`CP-001` s.d. `CP-023`) — Sesuai Panduan `4.7`
 
 > Seluruh teks di bawah sudah lulus aturan: `Rp` tanpa spasi, kata ganti `Anda`, sentence case, tanpa emoji, tanpa kata *"Yakin"*, tanpa `!` pada error, koma pada partikel `ya`, dan titik pada kalimat lengkap.
 
@@ -240,6 +240,7 @@ Seluruh teks antarmuka LinkKas wajib mematuhi panduan ini agar suara produk kons
 | `CP-020` | Semua | Error banner | `Aduh, ada sedikit gangguan sistem. Muat ulang halaman atau coba lagi nanti, ya.` | HTTP 5xx | — |
 | `CP-021` | Semua | Warning banner | `Koneksi internet Anda terputus. Cek sinyal dulu sebelum menyimpan, ya.` | Offline terdeteksi | — |
 | `CP-022` | `SCR-10` | Confirm modal | **Nonaktifkan akun {nama}?** / `Pegawai akan langsung keluar dari LinkKas, tetapi data transaksinya tetap tersimpan.` | Sebelum nonaktifkan user | `{nama}` |
+| `CP-023` | `SCR-01` | Info banner | `Akun Anda baru saja masuk di perangkat lain, jadi perangkat ini keluar otomatis. Satu akun penjaga hanya bisa aktif di satu HP.` | HP lama menerima `401 SESSION_REPLACED` (`BR-19`) | — |
 
 ---
 

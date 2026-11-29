@@ -75,6 +75,13 @@ pub fn resolve_effective_outlet_scope(
 }
 
 /// Redirect landing page login 1 pintu (API-01 / US-001).
+/// `BR-19`: satu akun penjaga (`STAFF`) hanya boleh aktif di satu perangkat.
+/// Login baru mencabut seluruh sesi lama akun itu. Owner tidak dibatasi
+/// (boleh laptop + HP sekaligus).
+pub fn enforces_single_device(role: UserRole) -> bool {
+    matches!(role, UserRole::Staff)
+}
+
 pub fn default_redirect_for_role(role: UserRole) -> &'static str {
     match role {
         UserRole::Owner => "/owner/dashboard",
@@ -148,5 +155,11 @@ mod tests {
             resolve_effective_outlet_scope(UserRole::Owner, None, None),
             None
         );
+    }
+
+    #[test]
+    fn br19_single_device_only_for_staff() {
+        assert!(enforces_single_device(UserRole::Staff));
+        assert!(!enforces_single_device(UserRole::Owner));
     }
 }

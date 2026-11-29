@@ -29,8 +29,8 @@ Role: Public
 Request:  { userCode: string, secret: string }
 Response 200: { user: { id, userCode, name, role, outletId, outletName }, redirectTo: "/owner/dashboard" | "/kasir" }
 Error:    401 INVALID_CREDENTIALS (CP-001), 403 ACCOUNT_INACTIVE (CP-002), 423 ACCOUNT_LOCKED (CP-003)
-Side effect: Buat user_sessions, set HttpOnly cookie, reset failed_login_count (atau increment jika gagal)
-Rujukan:  US-001, BR-15, SCR-01
+Side effect: Buat user_sessions, set HttpOnly cookie, reset failed_login_count (atau increment jika gagal); untuk STAFF cabut semua sesi aktif lain + audit_logs SESSION_REPLACED (BR-19)
+Rujukan:  US-001, BR-15, BR-19, SCR-01
 ```
 
 ```yaml
@@ -45,7 +45,7 @@ Side effect: Set user_sessions.revoked_at = now(), hapus cookie
 API-03  GET /api/v1/auth/me
 Role: OWNER, STAFF
 Response 200: { user: { id, userCode, name, role, outletId, outletName } }
-Error:    401 UNAUTHORIZED
+Error:    401 UNAUTHORIZED, 401 SESSION_REPLACED (CP-023 — sesi dicabut karena akun STAFF masuk di perangkat lain, BR-19)
 ```
 
 ### Transaksi & Pembatalan
@@ -183,6 +183,7 @@ Rujukan:  US-010, SCR-07, SCR-08, SCR-09
 | `INVALID_CREDENTIALS` | 401 | ID atau PIN/Password salah | `CP-001` | Increment `failed_login_count`, tolak | Ya (tanpa secret) |
 | `ACCOUNT_INACTIVE` | 403 | Akun sudah dinonaktifkan | `CP-002` | Tolak & pastikan sesi tercabut | Ya |
 | `ACCOUNT_LOCKED` | 423 | Gagal login 5× dalam 15 menit | `CP-003` | Tolak hingga `locked_until` lewat | Ya + Audit |
+| `SESSION_REPLACED` | 401 | Sesi `STAFF` dicabut karena akun masuk di perangkat lain (`BR-19`) | `CP-023` | Tolak; UI arahkan ke halaman masuk dengan penjelasan | Ya + Audit (`SESSION_REPLACED`) |
 | `FORBIDDEN` | 403 | Role/gerai tidak berhak mengakses resource | — | Tolak & redirect di UI | Ya (security log) |
 | `VALIDATION_ERROR` | 400 | Field wajib kosong / nominal invalid | `CP-006` | Tolak dengan detail field | Tidak |
 | `INVALID_REASON` | 400 | Alasan batal < 5 karakter | `CP-008` | Tolak | Tidak |

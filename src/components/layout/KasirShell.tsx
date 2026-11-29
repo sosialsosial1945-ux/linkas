@@ -170,7 +170,7 @@ export function KasirShell({ children }: KasirShellProps) {
       .catch((err) => {
         if (!active) return;
         if (err instanceof LinkKasApiError && err.status === 401) {
-          router.replace("/login");
+          router.replace(err.code === "SESSION_REPLACED" ? "/login?info=perangkat-lain" : "/login");
           return;
         }
         setLoading(false);
@@ -180,14 +180,42 @@ export function KasirShell({ children }: KasirShellProps) {
     };
   }, [loadOutletData, router]);
 
+  /**
+   * BR-19: satu akun penjaga hanya aktif di satu HP. Bila sesi ini sudah
+   * dicabut karena akun masuk di HP lain, arahkan ke login dengan penjelasan.
+   */
+  const ensureSession = useCallback(async (): Promise<boolean> => {
+    try {
+      await apiFetch<{ user: AuthUser }>("/api/v1/auth/me");
+      return true;
+    } catch (err) {
+      if (err instanceof LinkKasApiError && err.status === 401) {
+        router.replace(err.code === "SESSION_REPLACED" ? "/login?info=perangkat-lain" : "/login");
+        return false;
+      }
+      return true; // gangguan jaringan: biarkan tampilan lama tetap terlihat
+    }
+  }, [router]);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
+      if (!(await ensureSession())) return;
       await loadOutletData();
     } finally {
       setRefreshing(false);
     }
-  }, [loadOutletData]);
+  }, [ensureSession, loadOutletData]);
+
+  // Saat HP dibuka kembali (tab/aplikasi kembali aktif), pastikan sesi masih milik HP ini.
+  useEffect(() => {
+    if (!user) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void ensureSession();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [ensureSession, user]);
 
   // ----- Sheet transaksi -------------------------------------------------
   const [txSheetOpen, setTxSheetOpen] = useState(false);

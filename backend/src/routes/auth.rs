@@ -14,7 +14,8 @@ use crate::auth::session::{
     build_set_cookie_header, extract_session_token,
 };
 use crate::domain::auth::{
-    default_redirect_for_role, lock_remaining_minutes, next_failed_login_state, normalize_user_code,
+    default_redirect_for_role, enforces_single_device, lock_remaining_minutes,
+    next_failed_login_state, normalize_user_code,
 };
 use crate::domain::lifecycle::UserRole;
 use crate::error::{ApiSuccess, AppError};
@@ -81,6 +82,47 @@ pub(crate) fn extract_client_ip(headers: &HeaderMap, trust_proxy: bool) -> Strin
         return rightmost.chars().take(45).collect();
     }
     "127.0.0.1".to_string()
+}
+
+/// `BR-19`: untuk role yang dibatasi satu perangkat, cabut semua sesi aktif lain
+/// milik user ini dan catat ke audit_logs (tanpa token/secret apa pun).
+async fn revoke_other_sessions_if_single_device(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    user_id: Uuid,
+    role: UserRole,
+    client_ip: &str,
+) -> Result<u64, AppError> {
+    if !enforces_single_device(role) {
+        return Ok(0);
+    }
+    let revoked = sqlx::query(
+        "UPDATE user_sessions
+         SET revoked_at = NOW()
+         WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > NOW()",
+    )
+    .bind(user_id)
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+
+    if revoked > 0 {
+        sqlx::query(
+            "INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, new_value, ip_address)
+             VALUES ($1, 'SESSION_REPLACED', 'user_sessions', $1, $2, $3)",
+        )
+        .bind(user_id)
+        .bind(serde_json::json!({ "revokedSessions": revoked, "rule": "BR-19" }))
+        .bind(client_ip)
+        .execute(&mut **tx)
+        .await?;
+        tracing::info!(
+            domain = "auth",
+            user_id = %user_id,
+            revoked_sessions = revoked,
+            "Previous device sessions revoked (BR-19 single device)"
+        );
+    }
+    Ok(revoked)
 }
 
 /// API-01: POST /api/v1/auth/login — Login 1 pintu (`userCode` + PIN/Password),
@@ -236,6 +278,9 @@ pub async fn login_handler(
     .bind(user.id)
     .execute(&mut *tx)
     .await?;
+
+    // BR-19: satu akun penjaga hanya aktif di satu HP — cabut sesi lama lebih dulu.
+    revoke_other_sessions_if_single_device(&mut tx, user.id, role, &client_ip).await?;
 
     sqlx::query(
         "INSERT INTO user_sessions (user_id, token_hash, expires_at)
@@ -435,6 +480,9 @@ pub async fn demo_login_handler(
     let expires_at = now + ChronoDuration::seconds(ttl_secs);
 
     let mut tx = pool.begin().await?;
+    // BR-19: satu akun penjaga hanya aktif di satu HP — cabut sesi lama lebih dulu.
+    revoke_other_sessions_if_single_device(&mut tx, user.id, role, &client_ip).await?;
+
     sqlx::query(
         "INSERT INTO user_sessions (user_id, token_hash, expires_at)
          VALUES ($1, $2, $3)",

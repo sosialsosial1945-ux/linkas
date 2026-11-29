@@ -107,6 +107,7 @@
 | `TC-018` | `US-008`, `BR-14` | `GEMINI_API_KEY` invalid / timeout | Owner buka `API-12` (AI Insights) | Tetap HTTP 200 dengan `source: "DETERMINISTIC_FALLBACK"`, dashboard tidak crash | Negatif |
 | `TC-019` | `US-009`, `BR-01` | Ada transaksi lama dengan profit `Rp10.000` | Owner ubah tarif produk tersebut jadi `Rp12.000` | Transaksi lama tetap `Rp10.000`; transaksi baru memakai `Rp12.000` | Batas |
 | `TC-020` | `US-010`, `2.4` | Filter 1 minggu, 6 gerai | Klik **Download Excel** (`.xlsx`) | Jumlah baris dan total keuntungan di Excel cocok 100% dengan angka di `SCR-06` | Positif |
+| `TC-022` | `BR-19` | Akun `PEG-G1-01` sudah masuk di HP A | Masuk dengan akun yang sama di HP B, lalu buka kembali HP A | HP B aktif normal; HP A menerima `401 SESSION_REPLACED`, diarahkan ke `SCR-01` dengan banner `CP-023`; `audit_logs` berisi `SESSION_REPLACED`; akun `OWN-01` tetap bisa aktif di 2 perangkat | Positif |
 | `TC-021` | `4.7`, `4.8` | Seluruh layar `SCR-01`–`10` | Audit teks UI, formatter mata uang, tanggal, waktu, & dialog konfirmasi | 100% patuh UX Copy Style Guide: `Rp1.000` tanpa spasi, `Anda` (bukan `kamu`), `tidak` (bukan `gak`), sentence case untuk header/dialog, Title Case untuk CTA container, format `28 Nov 2026` & `14:35 WIB`, en-dash ` – ` untuk rentang, 0 emoji di product copy, 0 kata `"Yakin"` di konfirmasi, 0 `!` di pesan error | Positif |
 
 ---

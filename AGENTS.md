@@ -5,7 +5,7 @@ Aplikasi web mobile-first (PWA) untuk mencatat transaksi harian, pengeluaran ope
 
 ## Dokumen Rujukan (Single Source of Truth)
 - `docs/01-prd.md` — Masalah, Pengguna, Metrik, Scope v1, User Stories (`US-001`–`010`), Pertanyaan Terbuka (`OQ-01`–`06`)
-- `docs/02-business-rules.md` — Aturan Bisnis (`BR-01`–`16`), Lifecycle Entitas, Validasi, Invarian Laporan
+- `docs/02-business-rules.md` — Aturan Bisnis (`BR-01`–`19`), Lifecycle Entitas, Validasi, Invarian Laporan
 - `docs/03-roles-permissions.md` — Daftar Role (`OWNER`, `STAFF`) & Matriks Permission (`C/R/U/D/A`)
 - `docs/04-ux-ui-design-spec.md` — Sitemap, Layar (`SCR-01`–`10`), Design Tokens, 10 State Wajib, Glosarium, Copy (`CP-001`–`22`)
 - `docs/05-system-design-build-spec.md` — Tech Stack, Arsitektur, ERD, Schema PostgreSQL, NFR, ADR, Struktur Repo

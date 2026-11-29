@@ -25,6 +25,8 @@ export default function LoginPage() {
   const [showSecret, setShowSecret] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // BR-19: HP lama diarahkan ke sini dengan ?info=perangkat-lain saat akun masuk di HP lain.
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isPinMode, setIsPinMode] = useState(false);
   const [demoAccounts, setDemoAccounts] = useState<DemoAccountInfo[]>([]);
   const [demoBusyRole, setDemoBusyRole] = useState<UserRole | null>(null);
@@ -41,6 +43,13 @@ export default function LoginPage() {
       .catch(() => {});
 
     if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("info") === "perangkat-lain") {
+        setInfoMessage(
+          "Akun Anda baru saja masuk di perangkat lain, jadi perangkat ini keluar otomatis. Satu akun penjaga hanya bisa aktif di satu HP."
+        );
+        window.history.replaceState(null, "", window.location.pathname);
+      }
       if (window.__linkasInstallPrompt) setInstallable(true);
       const onInstallable = () => setInstallable(true);
       const onInstalled = () => setInstallable(false);
@@ -171,6 +180,21 @@ export default function LoginPage() {
             />
           </div>
         </div>
+
+        {infoMessage && (
+          <div
+            role="status"
+            className="mb-4 flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-sm leading-snug"
+            style={{
+              backgroundColor: "var(--status-warning-soft)",
+              borderColor: "color-mix(in srgb, var(--status-warning) 30%, transparent)",
+              color: "var(--status-warning)",
+            }}
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{infoMessage}</span>
+          </div>
+        )}
 
         {errorMessage && (
           <div
