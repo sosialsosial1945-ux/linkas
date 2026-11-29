@@ -27,6 +27,9 @@ pub struct UserListItemDto {
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Waktu login terakhir (sesi terbaru); None bila belum pernah masuk.
+    #[sqlx(default)]
+    pub last_login_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -84,7 +87,8 @@ pub async fn list_users_handler(
                 u.locked_until,
                 u.is_active,
                 u.created_at,
-                u.updated_at
+                u.updated_at,
+                (SELECT MAX(s.created_at) FROM user_sessions s WHERE s.user_id = u.id) AS last_login_at
          FROM users u
          LEFT JOIN outlets o ON o.id = u.outlet_id
          WHERE ($1::uuid IS NULL OR u.outlet_id = $1)

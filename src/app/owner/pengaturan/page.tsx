@@ -1,819 +1,344 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import {
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
-  KeyRound,
-  LockOpen,
-  Plus,
-  Power,
-  RefreshCw,
-  Star,
-  UserX,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Calculator, KeyRound, Plus, SlidersHorizontal, Store, Users, X } from "lucide-react";
+import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
-import { TariffEditorPanel } from "@/components/owner/TariffEditorPanel";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
-import { apiFetch, LinkKasApiError } from "@/lib/api/client";
-import { formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils";
-import type {
-  CashFlowDirection,
-  ListAuditLogsResponse,
-  OutletDto,
-  ProductDto,
-  UserListItemDto,
-  UserRole,
-} from "@/types/api";
+import { formatLastLogin, formatRp, parseAmountInput, providerLabelFor, providersFor } from "@/lib/linkas/format";
+import type { DashboardReportResponse, OutletDto, ProfitQuoteDto, ProfitRuleDto, UserListItemDto } from "@/types/api";
 
-type SettingsTab = "gerai" | "pegawai" | "produk" | "tarif" | "audit";
+const inputClass =
+  "h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white";
 
-const TABS: { id: SettingsTab; label: string }[] = [
-  { id: "gerai", label: "Gerai" },
-  { id: "pegawai", label: "Pegawai" },
-  { id: "produk", label: "Produk" },
-  { id: "tarif", label: "Tarif" },
-  { id: "audit", label: "Audit" },
-];
-
-const PRODUCT_CATEGORIES = [
-  { value: "PERBANKAN", label: "Perbankan" },
-  { value: "EWALLET", label: "E-Wallet" },
-  { value: "EMONEY", label: "E-Money / Tol" },
-  { value: "TAGIHAN_PPOB", label: "Tagihan & PPOB" },
-  { value: "ANGSURAN", label: "Angsuran" },
-  { value: "PULSA_DATA", label: "Pulsa & Data" },
-  { value: "VOUCHER_ACC", label: "Voucher & Aksesoris" },
-  { value: "LAINNYA", label: "Lainnya" },
-] as const;
-
-const AUDIT_ENTITIES = [
-  { value: "", label: "Semua entitas" },
-  { value: "transactions", label: "Transaksi" },
-  { value: "void_requests", label: "Persetujuan Batal" },
-  { value: "expenses", label: "Pengeluaran" },
-  { value: "receivables", label: "Uang Belum Kembali" },
-  { value: "outlets", label: "Gerai" },
-  { value: "users", label: "Akun Pengguna" },
-  { value: "products", label: "Produk" },
-  { value: "profit_rules", label: "Aturan Tarif" },
-] as const;
-
-function parseDigits(raw: string): number {
-  const digits = raw.replace(/\D/g, "");
-  return digits ? Math.min(100_000_000, Number.parseInt(digits, 10)) : 0;
+function ruleSchemeLabel(rule: ProfitRuleDto): string {
+  switch (rule.calcMode) {
+    case "FLAT_TIER":
+      return `Tarif ${formatRp(rule.profitAmount)}`;
+    case "PERCENTAGE":
+      return `${(rule.rateBps / 100).toLocaleString("id-ID")}% · min ${formatRp(rule.minProfit)}${rule.maxProfit ? ` · maks ${formatRp(rule.maxProfit)}` : ""}`;
+    case "SELL_MINUS_COST":
+      return `Harga jual − modal (margin ${formatRp(rule.profitAmount)})`;
+    case "TIER_STEP":
+      return `Dasar ${formatRp(rule.profitAmount)} + ${formatRp(rule.tierFee)}/${formatRp(rule.tierStep)}`;
+    default:
+      return rule.calcMode;
+  }
 }
 
-function formatInputDigits(n: number): string {
-  return n ? n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "";
+function randomPin(): string {
+  return String(Math.floor(100000 + Math.random() * 900000));
 }
 
+/**
+ * SCR-10 Pengaturan — port prototype RapiUI. Editor tarif memakai tabel rentang
+ * nominal -> tarif yang ditentukan Owner (keputusan 29 Nov 2026), tanpa biaya bank.
+ */
 export default function OwnerPengaturanPage() {
-  const { user: currentUser, refreshOutlets } = useOwnerContext();
-  const [tab, setTab] = useState<SettingsTab>("gerai");
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const baseId = useId();
-  const resetTitleId = useId();
-  const resetDialogRef = useRef<HTMLDialogElement>(null);
-
-  const [outlets, setOutlets] = useState<OutletDto[]>([]);
+  const { outlets, products, refreshOutlets, notify } = useOwnerContext();
+  const activeProducts = useMemo(() => products.filter((p) => p.isActive), [products]);
+  const [subTab, setSubTab] = useState<"tarif" | "gerai" | "pegawai">("tarif");
+  const [rules, setRules] = useState<ProfitRuleDto[]>([]);
   const [users, setUsers] = useState<UserListItemDto[]>([]);
-  const [products, setProducts] = useState<ProductDto[]>([]);
-  const [auditLogs, setAuditLogs] = useState<ListAuditLogsResponse | null>(null);
-  const [auditEntity, setAuditEntity] = useState("");
-  const [auditPage, setAuditPage] = useState(1);
+  const [todayReport, setTodayReport] = useState<DashboardReportResponse | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<ToastNotice | null>(null);
+  // Simulasi tarif (angka dari server)
+  const [simProductId, setSimProductId] = useState<string>("");
+  const [simProvider, setSimProvider] = useState<string>("");
+  const [simOutletId, setSimOutletId] = useState<string>("ALL");
+  const [simPrincipal, setSimPrincipal] = useState("1000000");
+  const [simResult, setSimResult] = useState<ProfitQuoteDto | null>(null);
 
-  // Form Gerai baru
-  const [oCode, setOCode] = useState("");
-  const [oName, setOName] = useState("");
-  const [oAddress, setOAddress] = useState("");
-  const [oBusy, setOBusy] = useState(false);
-  const [oError, setOError] = useState<string | null>(null);
+  // Modal tambah tarif
+  const [ruleModalOpen, setRuleModalOpen] = useState(false);
+  const [ruleProdId, setRuleProdId] = useState<string>("");
+  const [ruleScope, setRuleScope] = useState<string>("GLOBAL");
+  const [ruleMin, setRuleMin] = useState("1000");
+  const [ruleMax, setRuleMax] = useState("500000");
+  const [ruleTarif, setRuleTarif] = useState("5000");
 
-  // Form Pegawai baru
-  const [uCode, setUCode] = useState("");
-  const [uName, setUName] = useState("");
-  const [uRole, setURole] = useState<UserRole>("STAFF");
-  const [uOutletId, setUOutletId] = useState("");
-  const [uSecret, setUSecret] = useState("");
-  const [uBusy, setUBusy] = useState(false);
-  const [uError, setUError] = useState<string | null>(null);
+  // Form gerai & pegawai
+  const [outletName, setOutletName] = useState("");
+  const [outletAddress, setOutletAddress] = useState("");
+  const [staffName, setStaffName] = useState("");
+  const [staffOutletId, setStaffOutletId] = useState<string>("");
 
-  // Offboarding ConfirmDialog (CP-022) & Reset PIN Dialog
-  const [deactivateTarget, setDeactivateTarget] = useState<UserListItemDto | null>(null);
-  const [deactivating, setDeactivating] = useState(false);
-  const [resetTarget, setResetTarget] = useState<UserListItemDto | null>(null);
-  const [newSecret, setNewSecret] = useState("");
-  const [resetBusy, setResetBusy] = useState(false);
-  const [resetError, setResetError] = useState<string | null>(null);
+  const simProduct = activeProducts.find((p) => p.id === simProductId) ?? activeProducts[0];
 
-  // Form Produk baru
-  const [pCode, setPCode] = useState("");
-  const [pName, setPName] = useState("");
-  const [pCat, setPCat] = useState("PERBANKAN");
-  const [pDir, setPDir] = useState<CashFlowDirection>("INFLOW");
-  const [pCost, setPCost] = useState(0);
-  const [pFav, setPFav] = useState(false);
-  const [pBusy, setPBusy] = useState(false);
-  const [pError, setPError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!simProductId && activeProducts[0]) {
+      setSimProductId(activeProducts[0].id);
+      setSimProvider(providersFor(activeProducts[0])[0] ?? "");
+      setRuleProdId(activeProducts[0].id);
+    }
+    if (!staffOutletId && outlets[0]) setStaffOutletId(outlets[0].id);
+  }, [activeProducts, outlets, simProductId, staffOutletId]);
 
-  const notify = useCallback((tone: "success" | "error" | "info", message: string) => {
-    setToast({ id: Date.now(), tone, message });
+  const loadRules = useCallback(async () => {
+    const list = await apiFetch<ProfitRuleDto[]>("/api/v1/profit-rules?includeInactive=true").catch(() => [] as ProfitRuleDto[]);
+    setRules(list);
+  }, []);
+  const loadUsers = useCallback(async () => {
+    const list = await apiFetch<UserListItemDto[]>("/api/v1/users").catch(() => [] as UserListItemDto[]);
+    setUsers(list);
   }, []);
 
-  const loadMaster = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    void loadRules();
+    void loadUsers();
+    apiFetch<DashboardReportResponse>("/api/v1/reports/dashboard").then(setTodayReport).catch(() => {});
+  }, [loadRules, loadUsers]);
+
+  const parsedSimPrincipal = parseAmountInput(simPrincipal);
+  useEffect(() => {
+    if (!simProduct || parsedSimPrincipal < 1_000) {
+      setSimResult(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    const t = window.setTimeout(() => {
+      const params = new URLSearchParams({ productId: simProduct.id, amount: String(parsedSimPrincipal) });
+      if (simProvider) params.set("provider", simProvider);
+      if (simOutletId !== "ALL") params.set("outletId", simOutletId);
+      apiFetch<ProfitQuoteDto>(`/api/v1/profit-rules/quote?${params.toString()}`, { signal: ctrl.signal })
+        .then(setSimResult)
+        .catch(() => {});
+    }, 250);
+    return () => {
+      window.clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [parsedSimPrincipal, simOutletId, simProduct, simProvider]);
+
+  const run = async (label: string, fn: () => Promise<void>) => {
+    setBusy(true);
     try {
-      const [oList, uList, pList] = await Promise.all([
-        apiFetch<OutletDto[]>("/api/v1/outlets"),
-        apiFetch<UserListItemDto[]>("/api/v1/users"),
-        apiFetch<ProductDto[]>("/api/v1/products?includeInactive=true"),
-      ]);
-      setOutlets(oList);
-      setUsers(uList);
-      setProducts(pList);
+      await fn();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : `${label} gagal.`, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleRule = (rule: ProfitRuleDto) =>
+    run("Ubah status tarif", async () => {
+      await apiFetch(`/api/v1/profit-rules/${rule.id}`, { method: "PATCH", body: { isActive: !rule.isActive } });
+      notify("Status aturan tarif diperbarui.", "info");
+      await loadRules();
+    });
+
+  const handleCreateRule = (e: React.FormEvent) => {
+    e.preventDefault();
+    const min = parseAmountInput(ruleMin);
+    const max = parseAmountInput(ruleMax);
+    const tarif = parseAmountInput(ruleTarif);
+    if (min < 1_000 || max < min || tarif < 0) {
+      notify("Periksa rentang nominal (minimal Rp1.000, maksimal ≥ minimal) dan tarifnya.", "error");
+      return;
+    }
+    const prod = activeProducts.find((p) => p.id === ruleProdId);
+    void run("Tambah tarif", async () => {
+      await apiFetch("/api/v1/profit-rules", {
+        method: "POST",
+        body: { outletId: ruleScope === "GLOBAL" ? undefined : ruleScope, productId: ruleProdId, calcMode: "FLAT_TIER", minAmount: min, maxAmount: max, profitAmount: tarif, roundingUnit: 1 },
+      });
+      notify(`Aturan tarif ${prod?.name ?? ""} ditambahkan.`);
+      setRuleModalOpen(false);
+      await loadRules();
+    });
+  };
+
+  const handleCreateOutlet = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!outletName.trim() || !outletAddress.trim()) {
+      notify("Lengkapi nama gerai dan alamat lokasi.", "error");
+      return;
+    }
+    void run("Tambah gerai", async () => {
+      const created = await apiFetch<OutletDto>("/api/v1/outlets", { method: "POST", body: { code: `G${outlets.length + 1}`, name: outletName.trim(), address: outletAddress.trim() } });
+      notify(`${created.name} (${created.code}) berhasil ditambahkan.`);
+      setOutletName("");
+      setOutletAddress("");
       refreshOutlets();
-      const firstActive = oList.find((o) => o.isActive);
-      if (firstActive) setUOutletId((curr) => curr || firstActive.id);
-    } catch (err) {
-      notify(
-        "error",
-        err instanceof LinkKasApiError
-          ? err.message
-          : "Gagal memuat data master. Muat ulang halaman, ya."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [notify, refreshOutlets]);
-
-  const loadAudit = useCallback(async () => {
-    try {
-      const params = new URLSearchParams({
-        page: String(auditPage),
-        pageSize: "25",
-      });
-      if (auditEntity) params.set("entityType", auditEntity);
-      const res = await apiFetch<ListAuditLogsResponse>(
-        `/api/v1/audit-logs?${params.toString()}`
-      );
-      setAuditLogs(res);
-    } catch (err) {
-      notify(
-        "error",
-        err instanceof LinkKasApiError ? err.message : "Gagal memuat audit log."
-      );
-    }
-  }, [auditEntity, auditPage, notify]);
-
-  useEffect(() => {
-    void loadMaster();
-  }, [loadMaster]);
-
-  useEffect(() => {
-    if (tab === "audit") {
-      void loadAudit();
-    }
-  }, [loadAudit, tab]);
-
-  useEffect(() => {
-    const d = resetDialogRef.current;
-    if (!d) return;
-    if (resetTarget && !d.open) d.showModal();
-    else if (!resetTarget && d.open) d.close();
-  }, [resetTarget]);
-
-  const selectTab = (next: SettingsTab, idx?: number) => {
-    setTab(next);
-    if (typeof idx === "number") {
-      tabRefs.current[idx]?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
-      tabRefs.current[idx]?.focus();
-    }
+      window.dispatchEvent(new Event("linkas:master-updated"));
+    });
   };
 
-  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
-    let nextIdx: number | null = null;
-    if (e.key === "ArrowRight") nextIdx = (currentIdx + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") nextIdx = (currentIdx - 1 + TABS.length) % TABS.length;
-    else if (e.key === "Home") nextIdx = 0;
-    else if (e.key === "End") nextIdx = TABS.length - 1;
-
-    if (nextIdx !== null) {
-      e.preventDefault();
-      const targetTab = TABS[nextIdx];
-      if (targetTab) {
-        selectTab(targetTab.id, nextIdx);
-      }
-    }
-  };
-
-  // --- Handlers: Gerai ---
-  const handleCreateOutlet = async (e: React.FormEvent) => {
+  const handleCreateStaff = (e: React.FormEvent) => {
     e.preventDefault();
-    setOError(null);
-    setOBusy(true);
-    try {
-      await apiFetch("/api/v1/outlets", {
-        method: "POST",
-        body: {
-          code: oCode.trim().toUpperCase(),
-          name: oName.trim(),
-          address: oAddress.trim() || undefined,
-          timezone: "Asia/Jakarta",
-        },
-      });
-      setOCode("");
-      setOName("");
-      setOAddress("");
-      notify("success", "Gerai baru berhasil ditambahkan.");
-      await loadMaster();
-    } catch (err) {
-      setOError(err instanceof LinkKasApiError ? err.message : "Gagal menambahkan gerai.");
-    } finally {
-      setOBusy(false);
+    if (!staffName.trim()) {
+      notify("Masukkan nama lengkap pegawai.", "error");
+      return;
     }
+    const outlet = outlets.find((o) => o.id === staffOutletId) ?? outlets[0];
+    const existing = users.filter((u) => u.role === "STAFF" && u.outletId === outlet?.id).length;
+    const code = `PEG-${outlet?.code ?? "G1"}-${String(existing + 1).padStart(2, "0")}`;
+    const pin = randomPin();
+    void run("Tambah akun kasir", async () => {
+      await apiFetch("/api/v1/users", { method: "POST", body: { userCode: code, name: staffName.trim(), role: "STAFF", outletId: staffOutletId, secret: pin } });
+      notify(`Akun ${staffName.trim()} dibuat · ID ${code} · PIN awal ${pin}`, "info");
+      setStaffName("");
+      await loadUsers();
+    });
   };
 
-  const handleToggleOutlet = async (o: OutletDto) => {
-    try {
-      await apiFetch(`/api/v1/outlets/${o.id}`, {
-        method: "PATCH",
-        body: { isActive: !o.isActive },
-      });
-      notify("success", o.isActive ? `Gerai ${o.code} dinonaktifkan.` : `Gerai ${o.code} diaktifkan kembali.`);
-      await loadMaster();
-    } catch (err) {
-      notify("error", err instanceof LinkKasApiError ? err.message : "Gagal mengubah status gerai.");
-    }
-  };
+  const toggleStaffActive = (st: UserListItemDto) =>
+    run("Ubah status pegawai", async () => {
+      if (st.isActive) await apiFetch(`/api/v1/users/${st.id}/deactivate`, { method: "POST" });
+      else await apiFetch(`/api/v1/users/${st.id}`, { method: "PATCH", body: { isActive: true } });
+      notify(`Pegawai ${st.name} (${st.userCode}) berhasil ${st.isActive ? "dinonaktifkan" : "diaktifkan"}.`);
+      await loadUsers();
+    });
 
-  // --- Handlers: Pegawai & ID ---
-  const handleCreateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setUError(null);
-    setUBusy(true);
-    try {
-      await apiFetch("/api/v1/users", {
-        method: "POST",
-        body: {
-          userCode: uCode.trim().toUpperCase(),
-          name: uName.trim(),
-          role: uRole,
-          outletId: uRole === "STAFF" ? uOutletId || null : null,
-          secret: uSecret.trim(),
-        },
-      });
-      setUCode("");
-      setUName("");
-      setUSecret("");
-      notify("success", "Akun pengguna berhasil dibuat.");
-      await loadMaster();
-    } catch (err) {
-      setUError(err instanceof LinkKasApiError ? err.message : "Gagal membuat akun pengguna.");
-    } finally {
-      setUBusy(false);
-    }
-  };
+  const resetStaffPin = (st: UserListItemDto) =>
+    run("Reset PIN", async () => {
+      const pin = randomPin();
+      await apiFetch(`/api/v1/users/${st.id}`, { method: "PATCH", body: { resetSecret: pin, unlockAccount: true } });
+      notify(`PIN baru untuk ${st.name} (${st.userCode}): ${pin}`, "info");
+      await loadUsers();
+    });
 
-  const handleDeactivateUser = async () => {
-    if (!deactivateTarget) return;
-    setDeactivating(true);
-    try {
-      const res = await apiFetch<{ revokedSessions: number }>(
-        `/api/v1/users/${deactivateTarget.id}/deactivate`,
-        { method: "POST" }
-      );
-      notify(
-        "success",
-        `Akun ${deactivateTarget.userCode} dinonaktifkan (${res.revokedSessions} sesi dicabut).`
-      );
-      setDeactivateTarget(null);
-      await loadMaster();
-    } catch (err) {
-      notify("error", err instanceof LinkKasApiError ? err.message : "Gagal menonaktifkan akun.");
-    } finally {
-      setDeactivating(false);
-    }
-  };
-
-  const handleReactivateOrUnlock = async (u: UserListItemDto, mode: "unlock" | "activate") => {
-    try {
-      await apiFetch(`/api/v1/users/${u.id}`, {
-        method: "PATCH",
-        body: mode === "unlock" ? { unlockAccount: true } : { isActive: true },
-      });
-      notify(
-        "success",
-        mode === "unlock"
-          ? `Kunci masuk akun ${u.userCode} berhasil dibuka.`
-          : `Akun ${u.userCode} diaktifkan kembali.`
-      );
-      await loadMaster();
-    } catch (err) {
-      notify("error", err instanceof LinkKasApiError ? err.message : "Gagal memperbarui akun.");
-    }
-  };
-
-  const handleResetSecret = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!resetTarget) return;
-    setResetBusy(true);
-    setResetError(null);
-    try {
-      await apiFetch(`/api/v1/users/${resetTarget.id}`, {
-        method: "PATCH",
-        body: { resetSecret: newSecret.trim() },
-      });
-      if (resetDialogRef.current) resetDialogRef.current.returnValue = "";
-      notify(
-        "success",
-        `PIN / sandi akun ${resetTarget.userCode} diperbarui dan sesi lama otomatis keluar.`
-      );
-      setResetTarget(null);
-      setNewSecret("");
-      await loadMaster();
-    } catch (err) {
-      setResetError(err instanceof LinkKasApiError ? err.message : "Gagal mereset PIN / sandi.");
-    } finally {
-      setResetBusy(false);
-    }
-  };
-
-  // --- Handlers: Produk ---
-  const handleCreateProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPError(null);
-    setPBusy(true);
-    try {
-      await apiFetch("/api/v1/products", {
-        method: "POST",
-        body: {
-          code: pCode.trim().toUpperCase(),
-          name: pName.trim(),
-          category: pCat,
-          cashFlowDirection: pDir,
-          defaultCostAmount: pCost,
-          isFavorite: pFav,
-        },
-      });
-      setPCode("");
-      setPName("");
-      setPCost(0);
-      setPFav(false);
-      notify("success", "Produk layanan baru berhasil ditambahkan.");
-      await loadMaster();
-    } catch (err) {
-      setPError(err instanceof LinkKasApiError ? err.message : "Gagal menambahkan produk.");
-    } finally {
-      setPBusy(false);
-    }
-  };
-
-  const handleToggleProduct = async (
-    p: ProductDto,
-    field: "isActive" | "isFavorite"
-  ) => {
-    try {
-      await apiFetch(`/api/v1/products/${p.id}`, {
-        method: "PATCH",
-        body: { [field]: !p[field] },
-      });
-      notify("success", `Produk ${p.name} berhasil diperbarui.`);
-      await loadMaster();
-    } catch (err) {
-      notify("error", err instanceof LinkKasApiError ? err.message : "Gagal memperbarui produk.");
-    }
-  };
-
-  const auditTotalPages = auditLogs
-    ? Math.max(1, Math.ceil(auditLogs.meta.total / auditLogs.meta.pageSize))
-    : 1;
+  const productName = (id: string) => products.find((p) => p.id === id)?.name ?? "—";
+  const scopeLabel = (rule: ProfitRuleDto) => (rule.outletId ? `Override · ${outlets.find((o) => o.id === rule.outletId)?.name ?? "Gerai"}` : "Global (Semua Gerai)");
+  const sortedRules = useMemo(
+    () => [...rules].sort((a, b) => productName(a.productId).localeCompare(productName(b.productId)) || (a.outletId ? 1 : 0) - (b.outletId ? 1 : 0) || a.minAmount - b.minAmount),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rules, products, outlets]
+  );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold leading-tight">Pengaturan</h1>
-        <button
-          type="button"
-          onClick={() => {
-            void loadMaster();
-            if (tab === "audit") void loadAudit();
-          }}
-          aria-label="Muat ulang pengaturan"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            borderColor: "var(--border-subtle)",
-            color: "var(--text-secondary)",
-          }}
-        >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Single-Row Horizontally Scrollable 5-Tab Bar (modern-web-guidance: tabs) */}
-      <div role="tablist" aria-label="Menu pengaturan master LinKas" className="lk-tablist">
-        {TABS.map((t, idx) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[idx] = el;
-            }}
-            id={`${baseId}-tab-${t.id}`}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.id}
-            aria-controls={`${baseId}-panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onKeyDown={(e) => handleTabKeyDown(e, idx)}
-            onClick={() => selectTab(t.id)}
-            className="lk-tab"
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* TAB 1: GERAI */}
-      {tab === "gerai" && (
-        <div
-          id={`${baseId}-panel-gerai`}
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-gerai`}
-          className="grid grid-cols-1 gap-5 lg:grid-cols-3"
-        >
-          <section
-            className="rounded-3xl border p-5"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-          >
-            <h2 className="text-base font-bold">Tambah gerai</h2>
-            {oError && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-medium"
-                style={{ backgroundColor: "var(--status-danger-soft)", color: "var(--status-danger)" }}
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{oError}</span>
-              </div>
-            )}
-            <form onSubmit={handleCreateOutlet} className="mt-4 space-y-3">
-              <div>
-                <label htmlFor="o-code" className="mb-1 block text-xs font-semibold">
-                  Kode gerai
-                </label>
-                <input
-                  id="o-code"
-                  type="text"
-                  required
-                  maxLength={16}
-                  value={oCode}
-                  onChange={(e) => setOCode(e.target.value)}
-                  placeholder="Contoh: G7"
-                  className="lk-input tabular-rupiah uppercase"
-                />
-              </div>
-              <div>
-                <label htmlFor="o-name" className="mb-1 block text-xs font-semibold">
-                  Nama gerai
-                </label>
-                <input
-                  id="o-name"
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={oName}
-                  onChange={(e) => setOName(e.target.value)}
-                  placeholder="Contoh: Gerai Pasar Baru"
-                  className="lk-input"
-                />
-              </div>
-              <div>
-                <label htmlFor="o-addr" className="mb-1 block text-xs font-semibold">
-                  Alamat singkat (opsional)
-                </label>
-                <input
-                  id="o-addr"
-                  type="text"
-                  maxLength={200}
-                  value={oAddress}
-                  onChange={(e) => setOAddress(e.target.value)}
-                  placeholder="Contoh: Jl. Merdeka No. 14"
-                  className="lk-input"
-                />
-              </div>
-              <button type="submit" disabled={oBusy} className="lk-btn-primary w-full">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{oBusy ? "Menyimpan…" : "Tambah Gerai"}</span>
-              </button>
-            </form>
-          </section>
-
-          <section className="space-y-3 lg:col-span-2">
-            <h2 id={`${baseId}-cap-gerai`} className="text-sm font-bold">
-              Daftar seluruh gerai ({outlets.length})
-            </h2>
-            {loading ? (
-              <div className="h-40 animate-pulse rounded-2xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-            ) : (
-              <div
-                tabIndex={0}
-                role="region"
-                aria-labelledby={`${baseId}-cap-gerai`}
-                className="lk-table-wrapper"
-              >
-                <table className="lk-table lk-table-stackable">
-                  <thead>
-                    <tr>
-                      <th scope="col">Kode &amp; Nama</th>
-                      <th scope="col">Alamat</th>
-                      <th scope="col">Zona Waktu</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {outlets.map((o) => (
-                      <tr key={o.id}>
-                        <th scope="row">
-                          <span className="tabular-rupiah mr-2 rounded bg-[var(--accent-primary-soft)] px-1.5 py-0.5 text-xs font-bold text-[var(--accent-primary)]">
-                            {o.code}
-                          </span>
-                          <span>{o.name}</span>
-                        </th>
-                        <td data-label="Alamat" className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                          {o.address ?? "—"}
-                        </td>
-                        <td data-label="Zona Waktu" className="text-xs">
-                          {o.timezone}
-                        </td>
-                        <td data-label="Status">
-                          <StatusBadge
-                            tone={o.isActive ? "success" : "danger"}
-                            label={o.isActive ? "Aktif" : "Nonaktif"}
-                          />
-                        </td>
-                        <td data-label="Aksi">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleOutlet(o)}
-                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold"
-                            style={{
-                              backgroundColor: "var(--bg-surface)",
-                              borderColor: "var(--border-strong)",
-                              color: o.isActive ? "var(--status-danger)" : "var(--status-success)",
-                            }}
-                          >
-                            <Power className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{o.isActive ? "Nonaktifkan" : "Aktifkan"}</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Pengaturan Sistem</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Atur tarif per rentang nominal, daftar gerai aktif, dan akun PIN kasir.</p>
         </div>
-      )}
+        <div className="inline-flex self-start rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+          {[
+            { id: "tarif" as const, label: "Tarif & Simulasi", Icon: SlidersHorizontal },
+            { id: "gerai" as const, label: `Gerai (${outlets.length})`, Icon: Store },
+            { id: "pegawai" as const, label: "Akun Pegawai", Icon: Users },
+          ].map(({ id, label, Icon }) => (
+            <button key={id} type="button" onClick={() => setSubTab(id)} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${subTab === id ? "bg-white text-slate-900 shadow-2xs dark:bg-[#111827] dark:text-white" : "text-slate-600 dark:text-slate-400"}`}>
+              <Icon className="h-3.5 w-3.5" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {/* TAB 2: PEGAWAI & ID */}
-      {tab === "pegawai" && (
-        <div
-          id={`${baseId}-panel-pegawai`}
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-pegawai`}
-          className="grid grid-cols-1 gap-5 lg:grid-cols-3"
-        >
-          <section
-            className="rounded-3xl border p-5"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-          >
-            <h2 className="text-base font-bold">Tambah akun</h2>
-            {uError && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-medium"
-                style={{ backgroundColor: "var(--status-danger-soft)", color: "var(--status-danger)" }}
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{uError}</span>
+      {subTab === "tarif" && (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-5 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#EBF4FC] text-[#00529C] dark:bg-[#00529C]/25 dark:text-[#60B2FF]"><Calculator className="h-4 w-4" /></span>
+                <div>
+                  <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Simulasi Tarif & Pratinjau</h2>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Angka dihitung server dari tabel tarif yang aktif</p>
+                </div>
               </div>
-            )}
-            <form onSubmit={handleCreateUser} className="mt-4 space-y-3">
+              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">Langsung</span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="u-code" className="mb-1 block text-xs font-semibold">
-                  Kode pengguna (ID Masuk)
-                </label>
-                <input
-                  id="u-code"
-                  type="text"
-                  required
-                  maxLength={20}
-                  value={uCode}
-                  onChange={(e) => setUCode(e.target.value)}
-                  placeholder="Contoh: PEG-G1-02"
-                  className="lk-input tabular-rupiah uppercase"
-                />
-              </div>
-              <div>
-                <label htmlFor="u-name" className="mb-1 block text-xs font-semibold">
-                  Nama lengkap
-                </label>
-                <input
-                  id="u-name"
-                  type="text"
-                  required
-                  maxLength={100}
-                  value={uName}
-                  onChange={(e) => setUName(e.target.value)}
-                  placeholder="Contoh: Siti Rahmawati"
-                  className="lk-input"
-                />
-              </div>
-              <div>
-                <label htmlFor="u-role" className="mb-1 block text-xs font-semibold">
-                  Peran akun
-                </label>
-                <select
-                  id="u-role"
-                  value={uRole}
-                  onChange={(e) => setURole(e.target.value as UserRole)}
-                  className="lk-input"
-                >
-                  <option value="STAFF">Pegawai Gerai (Kasir)</option>
-                  <option value="OWNER">Owner</option>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Produk Layanan</label>
+                <select value={simProduct?.id ?? ""} onChange={(e) => { const next = activeProducts.find((p) => p.id === e.target.value); setSimProductId(e.target.value); setSimProvider(next ? providersFor(next)[0] ?? "" : ""); }} className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white">
+                  {activeProducts.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
                 </select>
               </div>
-              {uRole === "STAFF" && (
-                <div>
-                  <label htmlFor="u-outlet" className="mb-1 block text-xs font-semibold">
-                    Tugas gerai
-                  </label>
-                  <select
-                    id="u-outlet"
-                    value={uOutletId}
-                    onChange={(e) => setUOutletId(e.target.value)}
-                    className="lk-input"
-                  >
-                    {outlets
-                      .filter((o) => o.isActive)
-                      .map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.code} · {o.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              )}
               <div>
-                <label htmlFor="u-secret" className="mb-1 block text-xs font-semibold">
-                  {uRole === "STAFF" ? "PIN 6 digit angka" : "Kata sandi (8–64 karakter)"}
-                </label>
-                <input
-                  id="u-secret"
-                  type="password"
-                  required
-                  inputMode={uRole === "STAFF" ? "numeric" : "text"}
-                  maxLength={uRole === "STAFF" ? 6 : 64}
-                  value={uSecret}
-                  onChange={(e) => setUSecret(e.target.value)}
-                  placeholder={uRole === "STAFF" ? "6 digit angka" : "Minimal 8 karakter"}
-                  className="lk-input tabular-rupiah"
-                />
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">{simProduct ? providerLabelFor(simProduct) : "Provider"}</label>
+                <select value={simProvider} onChange={(e) => setSimProvider(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white">
+                  {(simProduct ? providersFor(simProduct) : []).map((prov) => (
+                    <option key={prov} value={prov}>{prov}</option>
+                  ))}
+                </select>
               </div>
-              <button type="submit" disabled={uBusy} className="lk-btn-primary w-full">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{uBusy ? "Menyimpan…" : "Buat Akun"}</span>
-              </button>
-            </form>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Cakupan Gerai</label>
+              <select value={simOutletId} onChange={(e) => setSimOutletId(e.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-800/70 dark:text-white">
+                <option value="ALL">Tarif global</option>
+                {outlets.map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Nominal Transaksi (Rp)</label>
+              <input type="text" inputMode="numeric" value={simPrincipal} onChange={(e) => setSimPrincipal(e.target.value.replace(/\D/g, ""))} className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 font-mono text-sm font-bold text-slate-900 tabular-nums dark:border-slate-700 dark:bg-slate-800/70 dark:text-white" />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[250_000, 500_000, 1_000_000, 2_500_000].map((v) => (
+                  <button key={v} type="button" onClick={() => setSimPrincipal(String(v))} className="cursor-pointer rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-[11px] text-slate-700 transition-colors hover:bg-[#EBF4FC] hover:text-[#00529C] dark:bg-slate-800 dark:text-slate-200">
+                    {v >= 1_000_000 ? `${v / 1_000_000}jt` : `${v / 1_000}rb`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold tracking-wider text-slate-400 uppercase">Pratinjau Struk Kasir</span>
+                <span className="font-mono font-semibold text-[#00529C] dark:text-[#60B2FF]">{simResult?.matchedRuleId ? "Tarif ditemukan" : "Tarif belum diatur"}</span>
+              </div>
+              <div className="space-y-2 rounded-xl border border-slate-200/70 bg-white p-3.5 text-xs dark:border-slate-700/80 dark:bg-[#111827]">
+                <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Layanan</span><span className="font-semibold text-slate-900 dark:text-white">{simProduct?.name ?? "—"}{simProvider ? ` · ${simProvider}` : ""}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Nominal Pokok</span><span className="font-mono text-slate-900 tabular-nums dark:text-white">{formatRp(parsedSimPrincipal)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Tarif Dibayar Pelanggan</span><span className="font-mono font-semibold text-slate-900 tabular-nums dark:text-white">{formatRp(simResult?.profitAmount ?? 0)}</span></div>
+                {simResult && simResult.costAmount > 0 && (
+                  <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Potongan Biaya Bank</span><span className="font-mono text-slate-500 tabular-nums dark:text-slate-400">-{formatRp(simResult.costAmount)}</span></div>
+                )}
+                <div className="flex justify-between border-t border-slate-100 pt-2 font-bold text-[#15803D] dark:border-slate-800 dark:text-emerald-400"><span>Total Dibayar Pelanggan</span><span className="font-mono tabular-nums">{formatRp(simResult?.totalAmount ?? parsedSimPrincipal)}</span></div>
+                <div className="flex justify-between font-semibold text-[#15803D] dark:text-emerald-400"><span>Keuntungan Bersih Gerai</span><span className="font-mono tabular-nums">+{formatRp(simResult?.netProfit ?? 0)}</span></div>
+              </div>
+            </div>
           </section>
 
-          <section className="space-y-3 lg:col-span-2">
-            <h2 id={`${baseId}-cap-users`} className="text-sm font-bold">
-              Daftar akun pengguna ({users.length})
-            </h2>
-            <div
-              tabIndex={0}
-              role="region"
-              aria-labelledby={`${baseId}-cap-users`}
-              className="lk-table-wrapper"
-            >
-              <table className="lk-table lk-table-stackable">
+          <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] xl:col-span-7 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tabel Tarif Global & Override</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Pelanggan membayar pokok + tarif rentang ini. Tarif tampil otomatis saat kasir menginput transaksi.</p>
+              </div>
+              <button type="button" onClick={() => setRuleModalOpen(true)} className="inline-flex h-9 cursor-pointer items-center gap-1.5 self-start rounded-xl bg-[#00529C] px-3.5 text-xs font-semibold text-white hover:bg-[#003E78] dark:bg-[#0066C0]">
+                <Plus className="h-3.5 w-3.5" />
+                <span>Tambah Tarif</span>
+              </button>
+            </div>
+            <div className="-mx-5 overflow-x-auto px-5">
+              <table className="w-full min-w-[600px] border-collapse text-left text-xs">
                 <thead>
-                  <tr>
-                    <th scope="col">ID &amp; Nama</th>
-                    <th scope="col">Peran &amp; Gerai</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Aksi</th>
+                  <tr className="border-b border-slate-200/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
+                    <th className="py-3 pr-4">Produk & Cakupan</th>
+                    <th className="px-4 py-3">Rentang Nominal</th>
+                    <th className="px-4 py-3">Tarif</th>
+                    <th className="py-3 pl-4 text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {users.map((u) => {
-                    const isLocked = Boolean(u.lockedUntil && new Date(u.lockedUntil) > new Date());
-                    const isSelf = u.id === currentUser.id;
-                    return (
-                      <tr key={u.id}>
-                        <th scope="row">
-                          <span className="tabular-rupiah block text-xs font-bold text-[var(--accent-primary)]">
-                            {u.userCode}
-                          </span>
-                          <span className="line-clamp-2 block max-w-[200px] text-xs font-semibold leading-snug">
-                            {u.name}
-                          </span>
-                        </th>
-                        <td data-label="Peran & Gerai" className="text-xs">
-                          <span className="block font-semibold">
-                            {u.role === "OWNER" ? "Owner" : "Pegawai"}
-                          </span>
-                          <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                            {u.outletName ?? "Semua Gerai"}
-                          </span>
-                        </td>
-                        <td data-label="Status">
-                          {!u.isActive ? (
-                            <StatusBadge tone="danger" label="Nonaktif" />
-                          ) : isLocked ? (
-                            <StatusBadge tone="warning" label="Terkunci" />
-                          ) : (
-                            <StatusBadge tone="success" label="Aktif" />
-                          )}
-                        </td>
-                        <td data-label="Aksi">
-                          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:justify-start">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResetTarget(u);
-                                setNewSecret("");
-                                setResetError(null);
-                              }}
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold"
-                              style={{
-                                backgroundColor: "var(--bg-elevated)",
-                                borderColor: "var(--border-subtle)",
-                              }}
-                            >
-                              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Reset PIN</span>
-                            </button>
-                            {isLocked && (
-                              <button
-                                type="button"
-                                onClick={() => handleReactivateOrUnlock(u, "unlock")}
-                                className="inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold"
-                                style={{
-                                  backgroundColor: "var(--status-warning-soft)",
-                                  borderColor: "transparent",
-                                  color: "var(--status-warning)",
-                                }}
-                              >
-                                <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Buka Kunci</span>
-                              </button>
-                            )}
-                            {!isSelf && u.isActive && (
-                              <button
-                                type="button"
-                                onClick={() => setDeactivateTarget(u)}
-                                className="inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold"
-                                style={{
-                                  backgroundColor: "var(--bg-surface)",
-                                  borderColor: "var(--border-strong)",
-                                  color: "var(--status-danger)",
-                                }}
-                              >
-                                <UserX className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Nonaktifkan</span>
-                              </button>
-                            )}
-                            {!u.isActive && (
-                              <button
-                                type="button"
-                                onClick={() => handleReactivateOrUnlock(u, "activate")}
-                                className="inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold"
-                                style={{
-                                  backgroundColor: "var(--status-success-soft)",
-                                  borderColor: "transparent",
-                                  color: "var(--status-success)",
-                                }}
-                              >
-                                <Power className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Aktifkan</span>
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {sortedRules.length === 0 && (
+                    <tr><td colSpan={4} className="py-8 text-center text-slate-500 dark:text-slate-400">Belum ada aturan tarif.</td></tr>
+                  )}
+                  {sortedRules.map((rule) => (
+                    <tr key={rule.id} className={!rule.isActive ? "opacity-55" : ""}>
+                      <td className="py-3.5 pr-4 align-top">
+                        <p className="font-semibold text-slate-900 dark:text-white">{productName(rule.productId)}</p>
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{scopeLabel(rule)}</p>
+                      </td>
+                      <td className="px-4 py-3.5 align-top font-mono text-slate-600 tabular-nums dark:text-slate-300">{formatRp(rule.minAmount)} – {formatRp(rule.maxAmount)}</td>
+                      <td className="px-4 py-3.5 align-top text-slate-700 dark:text-slate-200">{ruleSchemeLabel(rule)}</td>
+                      <td className="py-3.5 pl-4 text-right align-top">
+                        <button type="button" disabled={busy} onClick={() => toggleRule(rule)} className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60 ${rule.isActive ? "border-emerald-200 bg-emerald-50 text-[#15803D] dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-400" : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"}`}>
+                          {rule.isActive ? "Aktif" : "Nonaktif"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -821,193 +346,70 @@ export default function OwnerPengaturanPage() {
         </div>
       )}
 
-      {/* TAB 3: PRODUK */}
-      {tab === "produk" && (
-        <div
-          id={`${baseId}-panel-produk`}
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-produk`}
-          className="grid grid-cols-1 gap-5 lg:grid-cols-3"
-        >
-          <section
-            className="rounded-3xl border p-5"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-          >
-            <h2 className="text-base font-bold">Tambah produk</h2>
-            {pError && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-medium"
-                style={{ backgroundColor: "var(--status-danger-soft)", color: "var(--status-danger)" }}
-              >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{pError}</span>
-              </div>
-            )}
-            <form onSubmit={handleCreateProduct} className="mt-4 space-y-3">
-              <div>
-                <label htmlFor="p-code" className="mb-1 block text-xs font-semibold">
-                  Kode produk
-                </label>
-                <input
-                  id="p-code"
-                  type="text"
-                  required
-                  maxLength={30}
-                  value={pCode}
-                  onChange={(e) => setPCode(e.target.value)}
-                  placeholder="Contoh: PDAM_TIRTA"
-                  className="lk-input tabular-rupiah uppercase"
-                />
-              </div>
-              <div>
-                <label htmlFor="p-name" className="mb-1 block text-xs font-semibold">
-                  Nama produk
-                </label>
-                <input
-                  id="p-name"
-                  type="text"
-                  required
-                  maxLength={80}
-                  value={pName}
-                  onChange={(e) => setPName(e.target.value)}
-                  placeholder="Contoh: Bayar PDAM Tirta"
-                  className="lk-input"
-                />
-              </div>
-              <div>
-                <label htmlFor="p-cat" className="mb-1 block text-xs font-semibold">
-                  Kategori
-                </label>
-                <select
-                  id="p-cat"
-                  value={pCat}
-                  onChange={(e) => setPCat(e.target.value)}
-                  className="lk-input"
-                >
-                  {PRODUCT_CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="p-dir" className="mb-1 block text-xs font-semibold">
-                  Arah uang fisik laci (BR-18)
-                </label>
-                <select
-                  id="p-dir"
-                  value={pDir}
-                  onChange={(e) => setPDir(e.target.value as CashFlowDirection)}
-                  className="lk-input"
-                >
-                  <option value="INFLOW">Masuk laci (Transfer, Setor, Top Up, PPOB)</option>
-                  <option value="OUTFLOW">Keluar laci (Tarik Tunai)</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="p-cost" className="mb-1 block text-xs font-semibold">
-                  Biaya bank bawaan (Rp)
-                </label>
-                <input
-                  id="p-cost"
-                  type="text"
-                  inputMode="numeric"
-                  value={formatInputDigits(pCost)}
-                  onChange={(e) => setPCost(parseDigits(e.target.value))}
-                  placeholder="0 jika tanpa potongan bank"
-                  className="lk-input tabular-rupiah"
-                />
-              </div>
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
-                <input
-                  type="checkbox"
-                  checked={pFav}
-                  onChange={(e) => setPFav(e.target.checked)}
-                  className="h-4 w-4"
-                />
-                <span>Tampilkan di 8 tombol cepat Beranda Pegawai</span>
-              </label>
-              <button type="submit" disabled={pBusy} className="lk-btn-primary w-full">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{pBusy ? "Menyimpan…" : "Tambah Produk"}</span>
-              </button>
-            </form>
-          </section>
+      {subTab === "gerai" && (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:col-span-8">
+            {outlets.map((o) => {
+              const stat = todayReport?.byOutlet.find((r) => r.outletId === o.id);
+              return (
+                <article key={o.id} className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-mono text-[11px] font-bold text-[#00529C] dark:text-[#60B2FF]">{o.code} · {o.timezone}</span>
+                      <h3 className="mt-0.5 font-display text-base font-bold text-slate-900 dark:text-white">{o.name}</h3>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{o.address ?? "—"}</p>
+                    </div>
+                    <span className={`text-[11px] font-semibold ${o.isActive ? "text-[#15803D] dark:text-emerald-400" : "text-slate-400"}`}>{o.isActive ? "Aktif" : "Nonaktif"}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+                    <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/80"><p className="text-[10px] text-slate-500 dark:text-slate-400">Transaksi hari ini</p><p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">{stat?.txCount ?? 0} trx</p></div>
+                    <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/80"><p className="text-[10px] text-slate-500 dark:text-slate-400">Laba hari ini</p><p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(stat?.netProfit ?? 0)}</p></div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <form onSubmit={handleCreateOutlet} className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 xl:col-span-4 dark:border-slate-800 dark:bg-[#111827]">
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tambah Gerai Baru</h2>
+            <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Nama Gerai</label><input type="text" value={outletName} maxLength={100} onChange={(e) => setOutletName(e.target.value)} placeholder={`Mis. Gerai ${outlets.length + 1} · Pasar Induk`} className={inputClass} /></div>
+            <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Alamat Lokasi</label><input type="text" value={outletAddress} onChange={(e) => setOutletAddress(e.target.value)} placeholder="Mis. Jl. Raya Pasar Induk Blok A-12" className={inputClass} /></div>
+            <button type="submit" disabled={busy} className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]"><Plus className="h-4 w-4" /><span>Simpan Gerai</span></button>
+          </form>
+        </div>
+      )}
 
-          <section className="space-y-3 lg:col-span-2">
-            <h2 id={`${baseId}-cap-prod`} className="text-sm font-bold">
-              Katalog produk ({products.length})
-            </h2>
-            <div
-              tabIndex={0}
-              role="region"
-              aria-labelledby={`${baseId}-cap-prod`}
-              className="lk-table-wrapper"
-            >
-              <table className="lk-table lk-table-stackable">
+      {subTab === "pegawai" && (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 xl:col-span-8 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="-mx-5 overflow-x-auto px-5">
+              <table className="w-full min-w-[620px] border-collapse text-left text-xs">
                 <thead>
-                  <tr>
-                    <th scope="col">Produk</th>
-                    <th scope="col">Kategori &amp; Arus Kas</th>
-                    <th scope="col">Biaya Bank</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Aksi</th>
+                  <tr className="border-b border-slate-200/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
+                    <th className="py-3 pr-4">ID & Nama</th>
+                    <th className="px-4 py-3">Penempatan Gerai</th>
+                    <th className="px-4 py-3">Masuk Terakhir</th>
+                    <th className="py-3 pl-4 text-right">Keamanan PIN</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {products.map((p) => (
-                    <tr key={p.id}>
-                      <th scope="row">
-                        <span className="block text-xs font-bold">{p.name}</span>
-                        <span className="tabular-rupiah block text-[11px] font-normal" style={{ color: "var(--text-muted)" }}>
-                          {p.code}
-                        </span>
-                      </th>
-                      <td data-label="Kategori & Arus Kas" className="text-xs">
-                        <span className="block font-medium">{p.category.replace("_", " ")}</span>
-                        <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                          {p.cashFlowDirection === "OUTFLOW" ? "Uang keluar laci" : "Uang masuk laci"}
-                        </span>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {users.map((st) => (
+                    <tr key={st.id} className={!st.isActive ? "opacity-55" : ""}>
+                      <td className="py-3.5 pr-4">
+                        <p className="font-semibold text-slate-900 dark:text-white">{st.name}</p>
+                        <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">{st.userCode} · {st.role === "OWNER" ? "Owner" : "Pegawai"}</p>
                       </td>
-                      <td data-label="Biaya Bank" className="tabular-rupiah text-xs">
-                        {formatRupiah(p.defaultCostAmount)}
-                      </td>
-                      <td data-label="Status">
-                        <StatusBadge
-                          tone={p.isActive ? "success" : "danger"}
-                          label={p.isActive ? "Aktif" : "Nonaktif"}
-                        />
-                      </td>
-                      <td data-label="Aksi">
-                        <div className="flex items-center justify-end gap-1.5 sm:justify-start">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleProduct(p, "isFavorite")}
-                            aria-label={p.isFavorite ? "Hapus dari favorit" : "Jadikan favorit"}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border"
-                            style={{
-                              backgroundColor: p.isFavorite ? "var(--accent-warm-soft)" : "var(--bg-surface)",
-                              borderColor: "var(--border-subtle)",
-                              color: p.isFavorite ? "var(--accent-warm)" : "var(--text-muted)",
-                            }}
-                          >
-                            <Star className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleProduct(p, "isActive")}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold"
-                            style={{
-                              backgroundColor: "var(--bg-surface)",
-                              borderColor: "var(--border-strong)",
-                              color: p.isActive ? "var(--status-danger)" : "var(--status-success)",
-                            }}
-                          >
-                            <Power className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{p.isActive ? "Nonaktif" : "Aktifkan"}</span>
-                          </button>
+                      <td className="px-4 py-3.5 text-slate-700 dark:text-slate-200">{st.outletName ?? "Semua Gerai"}</td>
+                      <td className="px-4 py-3.5 text-slate-500 dark:text-slate-400">{formatLastLogin(st.lastLoginAt)}</td>
+                      <td className="py-3.5 pl-4 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          {st.role === "STAFF" ? (
+                            <>
+                              <button type="button" disabled={busy} onClick={() => resetStaffPin(st)} className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-[#00529C] hover:bg-[#EBF4FC] disabled:opacity-60 dark:border-slate-700 dark:text-[#60B2FF] dark:hover:bg-white/10"><KeyRound className="h-3 w-3" /><span>Reset PIN</span></button>
+                              <button type="button" role="switch" aria-checked={st.isActive} disabled={busy} onClick={() => toggleStaffActive(st)} className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-60 ${st.isActive ? "border-rose-200 bg-rose-50/70 text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-300" : "border-emerald-200 bg-emerald-50/70 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/30 dark:text-emerald-300"}`}>{st.isActive ? "Nonaktifkan" : "Aktifkan"}</button>
+                            </>
+                          ) : (
+                            <span className="text-[11px] font-semibold text-[#15803D] dark:text-emerald-400">Akun Utama</span>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1015,219 +417,35 @@ export default function OwnerPengaturanPage() {
                 </tbody>
               </table>
             </div>
-          </section>
-        </div>
-      )}
-
-      {/* TAB 4: TARIF 3 MODE */}
-      {tab === "tarif" && (
-        <div
-          id={`${baseId}-panel-tarif`}
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-tarif`}
-        >
-          <TariffEditorPanel outlets={outlets} products={products} onNotify={notify} />
-        </div>
-      )}
-
-      {/* TAB 5: AUDIT LOG */}
-      {tab === "audit" && (
-        <div
-          id={`${baseId}-panel-audit`}
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-audit`}
-          className="space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id={`${baseId}-cap-audit`} className="text-sm font-bold">
-              Log audit ({auditLogs?.meta.total.toLocaleString("id-ID") ?? 0})
-            </h2>
-            <select
-              aria-label="Filter entitas audit log"
-              value={auditEntity}
-              onChange={(e) => {
-                setAuditEntity(e.target.value);
-                setAuditPage(1);
-              }}
-              className="lk-input min-h-[40px] w-auto py-1.5 text-xs"
-            >
-              {AUDIT_ENTITIES.map((ent) => (
-                <option key={ent.value} value={ent.value}>
-                  {ent.label}
-                </option>
-              ))}
-            </select>
           </div>
-
-          {!auditLogs || auditLogs.data.length === 0 ? (
-            <div
-              className="rounded-3xl border p-8 text-center text-xs"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              Belum ada jejak audit untuk kategori ini.
-            </div>
-          ) : (
-            <>
-              <div
-                tabIndex={0}
-                role="region"
-                aria-labelledby={`${baseId}-cap-audit`}
-                className="lk-table-wrapper"
-              >
-                <table className="lk-table lk-table-stackable">
-                  <thead>
-                    <tr>
-                      <th scope="col">Waktu (WIB)</th>
-                      <th scope="col">Pelaku</th>
-                      <th scope="col">Aksi</th>
-                      <th scope="col">Entitas</th>
-                      <th scope="col">Ringkasan Perubahan</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {auditLogs.data.map((log) => (
-                      <tr key={log.id}>
-                        <th scope="row">
-                          <span className="tabular-rupiah block text-xs font-semibold">
-                            {formatWibDate(log.createdAt)}
-                          </span>
-                          <span className="tabular-rupiah block text-[11px] font-normal" style={{ color: "var(--text-muted)" }}>
-                            {formatWibTime(log.createdAt)}
-                          </span>
-                        </th>
-                        <td data-label="Pelaku" className="text-xs">
-                          <span className="tabular-rupiah mr-1.5 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] font-semibold">
-                            {log.actorCode ?? "SYSTEM"}
-                          </span>
-                          <span>{log.actorName ?? "Sistem"}</span>
-                        </td>
-                        <td data-label="Aksi" className="tabular-rupiah text-xs font-bold">
-                          {log.action}
-                        </td>
-                        <td data-label="Entitas" className="text-xs">
-                          {log.entityType}
-                        </td>
-                        <td data-label="Ringkasan" className="max-w-[260px] truncate font-mono text-[11px]" style={{ color: "var(--text-secondary)" }}>
-                          {log.newValue ? JSON.stringify(log.newValue) : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span style={{ color: "var(--text-muted)" }}>
-                  Halaman {auditLogs.meta.page} dari {auditTotalPages}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={auditPage <= 1}
-                    onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
-                    className="lk-btn-secondary min-h-[40px] px-3 text-xs"
-                  >
-                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    <span>Sebelumnya</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={auditPage >= auditTotalPages}
-                    onClick={() => setAuditPage((p) => Math.min(auditTotalPages, p + 1))}
-                    className="lk-btn-secondary min-h-[40px] px-3 text-xs"
-                  >
-                    <span>Berikutnya</span>
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
+          <form onSubmit={handleCreateStaff} className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 xl:col-span-4 dark:border-slate-800 dark:bg-[#111827]">
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tambah Akun Kasir</h2>
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">Sistem otomatis menerbitkan kode akun & PIN awal 6 digit untuk kasir baru.</p>
+            <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Nama Lengkap Pegawai</label><input type="text" value={staffName} maxLength={100} onChange={(e) => setStaffName(e.target.value)} placeholder="Mis. Andi Saputra" className={inputClass} /></div>
+            <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Penempatan Gerai</label><select value={staffOutletId} onChange={(e) => setStaffOutletId(e.target.value)} className={inputClass}>{outlets.filter((o) => o.isActive).map((o) => (<option key={o.id} value={o.id}>{o.name}</option>))}</select></div>
+            <button type="submit" disabled={busy} className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]"><Plus className="h-4 w-4" /><span>Buat Akun Pegawai</span></button>
+          </form>
         </div>
       )}
 
-      {/* Dialog Nonaktifkan Pegawai — CP-022 & BR-16 (tanpa kata "Yakin") */}
-      <ConfirmDialog
-        open={Boolean(deactivateTarget)}
-        title={`Nonaktifkan akun ${deactivateTarget?.userCode ?? ""}?`}
-        description="Pegawai ini langsung keluar dari semua perangkat dan tidak bisa masuk lagi. Seluruh riwayat transaksi yang pernah dicatat tetap tersimpan."
-        confirmLabel="Nonaktifkan Akun"
-        destructive
-        busy={deactivating}
-        onConfirm={handleDeactivateUser}
-        onCancel={() => setDeactivateTarget(null)}
-      />
-
-      {/* Dialog Reset PIN / Sandi */}
-      <dialog
-        ref={resetDialogRef}
-        className="lk-dialog"
-        aria-labelledby={resetTitleId}
-        onClose={() => {
-          if (resetDialogRef.current) resetDialogRef.current.returnValue = "";
-          setResetTarget(null);
-        }}
-      >
-        {resetTarget && (
-          <form onSubmit={handleResetSecret} className="p-6">
-            <h1 id={resetTitleId} className="text-lg font-bold">
-              Reset {resetTarget.role === "STAFF" ? "PIN pegawai" : "kata sandi Owner"}
-            </h1>
-            <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>
-              Akun <strong className="tabular-rupiah">{resetTarget.userCode}</strong> (
-              {resetTarget.name}). Setelah disimpan, sesi perangkat lama otomatis keluar.
-            </p>
-            {resetError && (
-              <p
-                role="alert"
-                className="mt-3 rounded-xl px-3 py-2 text-xs font-medium"
-                style={{
-                  backgroundColor: "var(--status-danger-soft)",
-                  color: "var(--status-danger)",
-                }}
-              >
-                {resetError}
-              </p>
-            )}
-            <div className="mt-4">
-              <label htmlFor="reset-secret-input" className="mb-1 block text-xs font-semibold">
-                {resetTarget.role === "STAFF"
-                  ? "PIN baru (6 digit angka)"
-                  : "Kata sandi baru (8–64 karakter)"}
-              </label>
-              <input
-                id="reset-secret-input"
-                type="password"
-                required
-                inputMode={resetTarget.role === "STAFF" ? "numeric" : "text"}
-                maxLength={resetTarget.role === "STAFF" ? 6 : 64}
-                value={newSecret}
-                onChange={(e) => setNewSecret(e.target.value)}
-                className="lk-input tabular-rupiah"
-              />
+      {ruleModalOpen && (
+        <div role="dialog" aria-modal="true" onClick={() => setRuleModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <form onSubmit={handleCreateRule} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tambah Aturan Tarif</h2>
+              <button type="button" onClick={() => setRuleModalOpen(false)} aria-label="Tutup modal tarif" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500"><X className="h-4 w-4" /></button>
             </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                disabled={resetBusy}
-                onClick={() => setResetTarget(null)}
-                className="lk-btn-secondary w-full sm:w-auto"
-              >
-                Batal
-              </button>
-              <button type="submit" disabled={resetBusy} className="lk-btn-primary w-full sm:w-auto">
-                {resetBusy ? "Menyimpan…" : "Simpan PIN Baru"}
-              </button>
+            <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Produk</label><select value={ruleProdId} onChange={(e) => setRuleProdId(e.target.value)} className={inputClass}>{activeProducts.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}</select></div>
+            <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Cakupan Gerai</label><select value={ruleScope} onChange={(e) => setRuleScope(e.target.value)} className={inputClass}><option value="GLOBAL">Global (Semua Gerai)</option>{outlets.map((o) => (<option key={o.id} value={o.id}>Override · {o.name}</option>))}</select></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Min. Nominal</label><input type="text" inputMode="numeric" value={ruleMin} onChange={(e) => setRuleMin(e.target.value.replace(/\D/g, ""))} className={`${inputClass} font-mono`} /></div>
+              <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Maks. Nominal</label><input type="text" inputMode="numeric" value={ruleMax} onChange={(e) => setRuleMax(e.target.value.replace(/\D/g, ""))} className={`${inputClass} font-mono`} /></div>
             </div>
+            <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Tarif Dibayar Pelanggan (Rp)</label><input type="text" inputMode="numeric" value={ruleTarif} onChange={(e) => setRuleTarif(e.target.value.replace(/\D/g, ""))} className={`${inputClass} font-mono`} /><p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Rentang untuk produk & cakupan yang sama tidak boleh tumpang tindih.</p></div>
+            <button type="submit" disabled={busy} className="h-11 w-full cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Aturan Tarif"}</button>
           </form>
-        )}
-      </dialog>
-
-      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+        </div>
+      )}
     </div>
   );
 }

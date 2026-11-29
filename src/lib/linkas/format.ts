@@ -157,3 +157,32 @@ export function formatTxTitle(productName: string, provider: string | null | und
 export function parseAmountInput(raw: string): number {
   return Number(raw.replace(/\D/g, "")) || 0;
 }
+
+/** `Hari ini, 08:15 WIB` / `28 Nov 2026, 14:35 WIB` / `Belum pernah masuk`. */
+export function formatLastLogin(iso: string | null | undefined): string {
+  if (!iso) return "Belum pernah masuk";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const shifted = new Date(d.getTime() + 7 * 60 * 60_000);
+  const dateIso = shifted.toISOString().slice(0, 10);
+  const todayIso = new Date(Date.now() + 7 * 60 * 60_000).toISOString().slice(0, 10);
+  const time = timeLabelWib(iso);
+  if (dateIso === todayIso) return `Hari ini, ${time}`;
+  const [y, m, dd] = dateIso.split("-").map(Number);
+  const names = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  return `${dd} ${names[(m ?? 1) - 1]} ${y}, ${time}`;
+}
+
+/** `28 Nov 2026` dari business_date. */
+export function formatBusinessDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const names = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  if (!y || !m || !d) return iso;
+  return `${d} ${names[m - 1]} ${y}`;
+}
+
+/** Inisial nama (`Rina Wulandari` -> `RW`). */
+export function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
+  return parts.map((p) => p[0] ?? "").join("").toUpperCase() || "LK";
+}

@@ -257,6 +257,7 @@ export interface VoidRequestDetailDto {
   outletId: string;
   outletName: string;
   productName: string;
+  provider: string | null;
   channel: TxChannel;
   paymentMethod: PaymentMethod;
   principalAmount: number;
@@ -428,6 +429,8 @@ export interface UserListItemDto {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Login terakhir (sesi terbaru); null bila belum pernah masuk. */
+  lastLoginAt: string | null;
 }
 
 export interface AuditLogDto {

@@ -1,1409 +1,557 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
-import Image from "next/image";
-import { useSearchParams } from "next/navigation";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Download,
-  FileWarning,
-  Plus,
-  RefreshCw,
-  Undo2,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Building2, CheckCircle2, Plus, Receipt, Wallet, X } from "lucide-react";
+import { apiFetch, createIdempotencyKey } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
-import { apiFetch, downloadCsvExport, LinkKasApiError } from "@/lib/api/client";
-import { formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils";
-import type {
-  DashboardReportResponse,
-  ExpenseDto,
-  ListExpensesResponse,
-  ListReceivablesResponse,
-  ReceivableDto,
-  ReceivableStatus,
-  ReceivableType,
-} from "@/types/api";
+import { LinkasCalendarPopover } from "@/components/linkas/LinkasOwnerCharts";
+import {
+  EXPENSE_CATEGORY_OPTIONS,
+  RECEIVABLE_STATUS_LABEL,
+  RECEIVABLE_TYPE_LABEL,
+  RECEIVABLE_TYPE_OPTIONS,
+  expenseCategoryLabel,
+  formatBusinessDate,
+  formatRp,
+  parseAmountInput,
+} from "@/lib/linkas/format";
+import { rangeDates, formatDateId } from "@/lib/linkas/owner-range";
+import type { DashboardReportResponse, ExpenseDto, ListExpensesResponse, ListReceivablesResponse, PaymentMethod, ReceivableDto, ReceivableStatus, ReceivableType } from "@/types/api";
 
-type TabKey = "pengeluaran" | "piutang";
+const inputClass =
+  "h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white";
+const RECEIVABLE_FILTERS: Array<"Semua" | ReceivableStatus> = ["Semua", "OPEN", "PARTIAL", "SETTLED", "WRITTEN_OFF"];
 
-const EXPENSE_CATEGORIES = [
-  { value: "KERTAS_STRUK", label: "Kertas struk & ATK" },
-  { value: "LISTRIK_AIR", label: "Listrik & air" },
-  { value: "INTERNET", label: "Internet / kuota EDC" },
-  { value: "GAJI", label: "Gaji pegawai" },
-  { value: "SEWA", label: "Sewa kios / tempat" },
-  { value: "KONSUMSI", label: "Konsumsi kios" },
-  { value: "TRANSPORT", label: "Transport" },
-  { value: "LAINNYA", label: "Lainnya" },
-] as const;
+/** SCR-09 Pengeluaran & Piutang — port 1:1 prototype RapiUI (BR-05, BR-11, BR-17). */
+export default function OwnerPengeluaranPage() {
+  const { outlets, selectedDate, setSelectedDate, notify } = useOwnerContext();
+  const [subTab, setSubTab] = useState<"pengeluaran" | "piutang">("pengeluaran");
+  const { startDate, endDate } = useMemo(() => rangeDates(selectedDate, "bulan"), [selectedDate]);
 
-const RECEIVABLE_TYPES: { value: ReceivableType; label: string; hint: string }[] = [
-  { value: "KASBON", label: "Kasbon", hint: "Bayar menyusul" },
-  { value: "SALAH_TF", label: "Salah TF", hint: "Salah rekening" },
-  { value: "DANA_TALANGAN", label: "Talangan", hint: "Dana sementara" },
-];
+  const [expenses, setExpenses] = useState<ExpenseDto[]>([]);
+  const [receivables, setReceivables] = useState<ReceivableDto[]>([]);
+  const [report, setReport] = useState<DashboardReportResponse | null>(null);
+  const [busy, setBusy] = useState(false);
 
-function wibYmdOffset(daysBack: number): string {
-  const nowWib = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
-  nowWib.setDate(nowWib.getDate() - daysBack);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${nowWib.getFullYear()}-${pad(nowWib.getMonth() + 1)}-${pad(nowWib.getDate())}`;
-}
-
-function parseDigits(raw: string): number {
-  const digits = raw.replace(/\D/g, "");
-  return digits ? Math.min(500_000_000, Number.parseInt(digits, 10)) : 0;
-}
-
-function formatInputDigits(n: number): string {
-  return n ? n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "";
-}
-
-function categoryLabel(code: string): string {
-  return EXPENSE_CATEGORIES.find((c) => c.value === code)?.label ?? code.replace("_", " ");
-}
-
-function receivableBadge(status: ReceivableStatus) {
-  if (status === "SETTLED") return <StatusBadge tone="success" label="Lunas" />;
-  if (status === "PARTIAL") return <StatusBadge tone="warning" label="Sebagian" />;
-  if (status === "WRITTEN_OFF") return <StatusBadge tone="danger" label="Kerugian" />;
-  return <StatusBadge tone="warning" label="Belum Lunas" />;
-}
-
-function OwnerPengeluaranInner() {
-  const { outlets } = useOwnerContext();
-  const searchParams = useSearchParams();
-  const initialTab: TabKey = searchParams.get("tab") === "piutang" ? "piutang" : "pengeluaran";
-
-  const [tab, setTab] = useState<TabKey>(initialTab);
-
-  // Filter Pengeluaran & P&L
-  const [startDate, setStartDate] = useState(() => wibYmdOffset(29));
-  const [endDate, setEndDate] = useState(() => wibYmdOffset(0));
-  const [scopeFilter, setScopeFilter] = useState<string>("ALL"); // "ALL" | "CENTRAL" | outletId
-  const [catFilter, setCatFilter] = useState<string>("");
-
-  // Filter Piutang (BR-17)
-  const [recOutletFilter, setRecOutletFilter] = useState<string>("");
-  const [recStatusFilter, setRecStatusFilter] = useState<string>("");
-
-  const [dashboard, setDashboard] = useState<DashboardReportResponse | null>(null);
-  const [expenses, setExpenses] = useState<ListExpensesResponse | null>(null);
-  const [receivables, setReceivables] = useState<ListReceivablesResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [exporting, setExporting] = useState(false);
-  const [toast, setToast] = useState<ToastNotice | null>(null);
-
-  // Form Tambah Pengeluaran (Gerai / Pusat)
-  const [expOutletId, setExpOutletId] = useState<string>("CENTRAL");
-  const [expCategory, setExpCategory] = useState<string>("GAJI");
-  const [expAmount, setExpAmount] = useState<number>(0);
+  const [scopeFilter, setScopeFilter] = useState<"Semua" | "Gerai" | "Pusat">("Semua");
+  const [categoryFilter, setCategoryFilter] = useState<string>("Semua");
+  const [expModalOpen, setExpModalOpen] = useState(false);
+  const [expScope, setExpScope] = useState<"Gerai" | "Pusat">("Gerai");
+  const [expOutletId, setExpOutletId] = useState<string>("");
+  const [expCategory, setExpCategory] = useState<ExpenseDto["category"]>(EXPENSE_CATEGORY_OPTIONS[0]?.value ?? "LAINNYA");
+  const [expAmount, setExpAmount] = useState("");
   const [expNote, setExpNote] = useState("");
-  const [expDate, setExpDate] = useState(() => wibYmdOffset(0));
-  const [expBusy, setExpBusy] = useState(false);
-  const [expError, setExpError] = useState<string | null>(null);
+  const [cancelExpTarget, setCancelExpTarget] = useState<ExpenseDto | null>(null);
+  const [cancelExpReason, setCancelExpReason] = useState("Salah input nominal / duplikat");
 
-  // Form Tambah Uang Belum Kembali
+  const [recStatusFilter, setRecStatusFilter] = useState<"Semua" | ReceivableStatus>("Semua");
+  const [recModalOpen, setRecModalOpen] = useState(false);
   const [recOutletId, setRecOutletId] = useState<string>("");
-  const [recType, setRecType] = useState<ReceivableType>("KASBON");
+  const [recType, setRecType] = useState<ReceivableType>("SALAH_TF");
   const [recParty, setRecParty] = useState("");
-  const [recAmount, setRecAmount] = useState<number>(0);
+  const [recAmount, setRecAmount] = useState("");
   const [recNote, setRecNote] = useState("");
-  const [recBusy, setRecBusy] = useState(false);
-  const [recError, setRecError] = useState<string | null>(null);
-
-  // Modal Batalkan Pengeluaran (BR-11)
-  const [voidExpTarget, setVoidExpTarget] = useState<ExpenseDto | null>(null);
-  const [voidExpReason, setVoidExpReason] = useState("");
-  const [voidExpBusy, setVoidExpBusy] = useState(false);
-  const [voidExpError, setVoidExpError] = useState<string | null>(null);
-  const voidExpDialogRef = useRef<HTMLDialogElement>(null);
-
-  // Modal Pelunasan Piutang
   const [payTarget, setPayTarget] = useState<ReceivableDto | null>(null);
-  const [payAmount, setPayAmount] = useState<number>(0);
-  const [payMethod, setPayMethod] = useState<"CASH" | "TRANSFER" | "QRIS">("CASH");
-  const [payNote, setPayNote] = useState("");
-  const [payBusy, setPayBusy] = useState(false);
-  const [payError, setPayError] = useState<string | null>(null);
-  const payDialogRef = useRef<HTMLDialogElement>(null);
-
-  // Modal Jadikan Kerugian (Write-Off Owner Only)
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("CASH");
   const [writeOffTarget, setWriteOffTarget] = useState<ReceivableDto | null>(null);
-  const [writeOffReason, setWriteOffReason] = useState("");
-  const [writeOffBusy, setWriteOffBusy] = useState(false);
-  const [writeOffError, setWriteOffError] = useState<string | null>(null);
-  const writeOffDialogRef = useRef<HTMLDialogElement>(null);
-
-  const tabExpId = useId();
-  const tabRecId = useId();
-  const panelExpId = useId();
-  const panelRecId = useId();
-  const expTableId = useId();
-  const voidExpTitleId = useId();
-  const payTitleId = useId();
-  const writeOffTitleId = useId();
+  const [writeOffReason, setWriteOffReason] = useState("Piutang tidak tertagih, dicatat sebagai kerugian");
 
   useEffect(() => {
-    const firstActive = outlets.find((o) => o.isActive);
-    if (firstActive) setRecOutletId((curr) => curr || firstActive.id);
-  }, [outlets]);
+    if (!expOutletId && outlets[0]) setExpOutletId(outlets[0].id);
+    if (!recOutletId && outlets[0]) setRecOutletId(outlets[0].id);
+  }, [expOutletId, outlets, recOutletId]);
 
-  const loadData = useCallback(async () => {
-    if (endDate < startDate) {
-      setToast({
-        id: Date.now(),
-        tone: "error",
-        message: "Tanggal selesai tidak boleh lebih awal dari tanggal mulai.",
-      });
-      return;
-    }
+  const load = useCallback(async () => {
+    const [exps, recs, rep] = await Promise.all([
+      apiFetch<ListExpensesResponse>(`/api/v1/expenses?startDate=${startDate}&endDate=${endDate}`).catch(() => null),
+      apiFetch<ListReceivablesResponse>("/api/v1/receivables").catch(() => null),
+      apiFetch<DashboardReportResponse>(`/api/v1/reports/dashboard?startDate=${startDate}&endDate=${endDate}`).catch(() => null),
+    ]);
+    setExpenses(exps?.data ?? []);
+    setReceivables(recs?.data ?? []);
+    setReport(rep);
+  }, [endDate, startDate]);
 
-    setLoading(true);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const run = async (label: string, fn: () => Promise<void>) => {
+    setBusy(true);
     try {
-      const expParams = new URLSearchParams({ startDate, endDate });
-      if (scopeFilter === "CENTRAL") expParams.set("scope", "CENTRAL");
-      else if (scopeFilter !== "ALL") expParams.set("outletId", scopeFilter);
-      if (catFilter) expParams.set("category", catFilter);
-
-      const dashParams = new URLSearchParams({
-        startDate,
-        endDate,
-        bypassCache: "true",
-      });
-      if (scopeFilter !== "ALL" && scopeFilter !== "CENTRAL") {
-        dashParams.set("outletId", scopeFilter);
-      }
-
-      const recParams = new URLSearchParams();
-      if (recOutletFilter) recParams.set("outletId", recOutletFilter);
-      if (recStatusFilter) recParams.set("status", recStatusFilter);
-
-      const [expRes, dashRes, recRes] = await Promise.all([
-        apiFetch<ListExpensesResponse>(`/api/v1/expenses?${expParams.toString()}`),
-        apiFetch<DashboardReportResponse>(`/api/v1/reports/dashboard?${dashParams.toString()}`),
-        apiFetch<ListReceivablesResponse>(`/api/v1/receivables?${recParams.toString()}`),
-      ]);
-
-      setExpenses(expRes);
-      setDashboard(dashRes);
-      setReceivables(recRes);
+      await fn();
+      await load();
     } catch (err) {
-      setToast({
-        id: Date.now(),
-        tone: "error",
-        message:
-          err instanceof LinkKasApiError
-            ? err.message
-            : "Gagal memuat data pengeluaran dan P&L. Coba lagi nanti, ya.",
-      });
+      notify(err instanceof Error ? err.message : `${label} gagal.`, "error");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  }, [catFilter, endDate, recOutletFilter, recStatusFilter, scopeFilter, startDate]);
+  };
 
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const activeExpenses = useMemo(() => expenses.filter((e) => e.status === "ACTIVE"), [expenses]);
+  const outletCostTotal = report?.kpi.outletExpense ?? activeExpenses.filter((e) => e.outletId).reduce((s, e) => s + e.amount, 0);
+  const centralCostTotal = report?.kpi.centralExpense ?? activeExpenses.filter((e) => !e.outletId).reduce((s, e) => s + e.amount, 0);
+  const grossProfitTotal = report?.kpi.grossProfit ?? 0;
+  const netProfitTotal = report?.kpi.netBusinessProfit ?? grossProfitTotal - outletCostTotal - centralCostTotal;
 
-  // Sinkronisasi native <dialog>
-  useEffect(() => {
-    const d = voidExpDialogRef.current;
-    if (!d) return;
-    if (voidExpTarget && !d.open) d.showModal();
-    else if (!voidExpTarget && d.open) d.close();
-  }, [voidExpTarget]);
+  const filteredExpenses = useMemo(
+    () =>
+      expenses.filter((e) => {
+        if (scopeFilter === "Gerai" && !e.outletId) return false;
+        if (scopeFilter === "Pusat" && e.outletId) return false;
+        if (categoryFilter !== "Semua" && e.category !== categoryFilter) return false;
+        return true;
+      }),
+    [categoryFilter, expenses, scopeFilter]
+  );
 
-  useEffect(() => {
-    const d = payDialogRef.current;
-    if (!d) return;
-    if (payTarget && !d.open) d.showModal();
-    else if (!payTarget && d.open) d.close();
-  }, [payTarget]);
+  const openReceivables = receivables.filter((r) => r.status === "OPEN" || r.status === "PARTIAL");
+  const activeReceivableTotal = openReceivables.reduce((s, r) => s + Math.max(0, r.remainingAmount), 0);
+  const filteredReceivables = recStatusFilter === "Semua" ? receivables : receivables.filter((r) => r.status === recStatusFilter);
 
-  useEffect(() => {
-    const d = writeOffDialogRef.current;
-    if (!d) return;
-    if (writeOffTarget && !d.open) d.showModal();
-    else if (!writeOffTarget && d.open) d.close();
-  }, [writeOffTarget]);
-
-  const handleCreateExpense = async (e: React.FormEvent) => {
+  const handleCreateExpense = (e: React.FormEvent) => {
     e.preventDefault();
-    setExpError(null);
-    if (expAmount < 500) {
-      setExpError("Nominal pengeluaran minimal Rp500.");
+    const numeric = parseAmountInput(expAmount);
+    if (numeric < 1_000 || !expNote.trim()) {
+      notify("Isi nominal minimal Rp1.000 dan keterangan pengeluaran.", "error");
       return;
     }
-    if (expNote.trim().length < 2) {
-      setExpError("Keterangan pengeluaran wajib diisi.");
-      return;
-    }
-    setExpBusy(true);
-    try {
+    void run("Tambah pengeluaran", async () => {
       await apiFetch("/api/v1/expenses", {
         method: "POST",
-        body: {
-          outletId: expOutletId === "CENTRAL" ? null : expOutletId,
-          category: expCategory,
-          amount: expAmount,
-          note: expNote.trim(),
-          businessDate: expDate,
-        },
+        idempotencyKey: createIdempotencyKey(),
+        body: { outletId: expScope === "Gerai" ? expOutletId : undefined, category: expCategory, amount: numeric, note: expNote.trim() },
       });
-      setExpAmount(0);
+      notify(`Pengeluaran ${expenseCategoryLabel(expCategory)} (${formatRp(numeric)}) tersimpan.`);
+      setExpAmount("");
       setExpNote("");
-      setToast({
-        id: Date.now(),
-        tone: "success",
-        message: `Pengeluaran sebesar ${formatRupiah(expAmount)} berhasil dicatat.`,
-      });
-      await loadData();
-    } catch (err) {
-      setExpError(err instanceof LinkKasApiError ? err.message : "Gagal mencatat pengeluaran.");
-    } finally {
-      setExpBusy(false);
-    }
+      setExpModalOpen(false);
+    });
   };
 
-  const handleVoidExpense = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!voidExpTarget) return;
-    if (voidExpReason.trim().length < 5) {
-      setVoidExpError("Alasan pembatalan wajib diisi minimal 5 karakter.");
-      return;
-    }
-    setVoidExpBusy(true);
-    setVoidExpError(null);
-    try {
-      await apiFetch(`/api/v1/expenses/${voidExpTarget.id}/void`, {
-        method: "POST",
-        body: { reason: voidExpReason.trim() },
-      });
-      if (voidExpDialogRef.current) voidExpDialogRef.current.returnValue = "";
-      setVoidExpTarget(null);
-      setVoidExpReason("");
-      setToast({
-        id: Date.now(),
-        tone: "success",
-        message: "Pengeluaran dibatalkan dan otomatis dikeluarkan dari perhitungan P&L.",
-      });
-      await loadData();
-    } catch (err) {
-      setVoidExpError(
-        err instanceof LinkKasApiError ? err.message : "Gagal membatalkan pengeluaran."
-      );
-    } finally {
-      setVoidExpBusy(false);
-    }
+  const handleCancelExpense = () => {
+    if (!cancelExpTarget) return;
+    const target = cancelExpTarget;
+    void run("Batalkan pengeluaran", async () => {
+      await apiFetch(`/api/v1/expenses/${target.id}/void`, { method: "POST", body: { reason: cancelExpReason.trim() || "Dibatalkan Owner" } });
+      notify("Catatan pengeluaran berhasil dibatalkan.", "info");
+      setCancelExpTarget(null);
+    });
   };
 
-  const handleCreateReceivable = async (e: React.FormEvent) => {
+  const handleCreateReceivable = (e: React.FormEvent) => {
     e.preventDefault();
-    setRecError(null);
-    if (!recOutletId) {
-      setRecError("Pilih gerai untuk catatan uang belum kembali.");
+    const numeric = parseAmountInput(recAmount);
+    if (numeric < 5_000 || !recParty.trim() || recNote.trim().length < 5) {
+      notify("Lengkapi nama pihak, nominal minimal Rp5.000, dan catatan.", "error");
       return;
     }
-    if (recParty.trim().length < 2) {
-      setRecError("Nama pelanggan atau pihak terkait wajib diisi.");
-      return;
-    }
-    if (recAmount < 1_000) {
-      setRecError("Nominal minimal Rp1.000 dan tidak boleh kosong.");
-      return;
-    }
-    if (recNote.trim().length < 5) {
-      setRecError("Catatan wajib diisi minimal 5 karakter.");
-      return;
-    }
-
-    setRecBusy(true);
-    try {
+    void run("Catat piutang", async () => {
       await apiFetch("/api/v1/receivables", {
         method: "POST",
-        body: {
-          outletId: recOutletId,
-          type: recType,
-          partyName: recParty.trim(),
-          amount: recAmount,
-          note: recNote.trim(),
-        },
+        body: { outletId: recOutletId, type: recType, partyName: recParty.trim(), amount: numeric, note: recNote.trim() },
       });
+      notify(`Piutang ${recParty.trim()} (${formatRp(numeric)}) tercatat.`);
       setRecParty("");
-      setRecAmount(0);
+      setRecAmount("");
       setRecNote("");
-      setToast({
-        id: Date.now(),
-        tone: "success",
-        message: "Catatan uang belum kembali berhasil disimpan.",
-      });
-      await loadData();
-    } catch (err) {
-      setRecError(err instanceof LinkKasApiError ? err.message : "Gagal menyimpan catatan.");
-    } finally {
-      setRecBusy(false);
-    }
+      setRecModalOpen(false);
+    });
   };
 
-  const handleRecordPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePay = () => {
     if (!payTarget) return;
-    if (payAmount < 1_000 || payAmount > payTarget.remainingAmount) {
-      setPayError(`Nominal harus antara Rp1.000 – ${formatRupiah(payTarget.remainingAmount)}.`);
+    const num = parseAmountInput(payAmount);
+    if (num < 1_000) {
+      notify("Nominal pelunasan minimal Rp1.000.", "error");
       return;
     }
-    setPayBusy(true);
-    setPayError(null);
-    try {
-      await apiFetch(`/api/v1/receivables/${payTarget.id}/payments`, {
-        method: "POST",
-        body: {
-          amount: payAmount,
-          paymentMethod: payMethod,
-          note: payNote.trim() || undefined,
-        },
-      });
-      if (payDialogRef.current) payDialogRef.current.returnValue = "";
+    const target = payTarget;
+    void run("Catat pelunasan", async () => {
+      await apiFetch(`/api/v1/receivables/${target.id}/payments`, { method: "POST", body: { amount: num, paymentMethod: payMethod } });
+      notify(`Pelunasan ${formatRp(num)} melalui ${payMethod === "CASH" ? "tunai" : "transfer"} berhasil dicatat.`);
       setPayTarget(null);
-      setToast({
-        id: Date.now(),
-        tone: "success",
-        message: `Pelunasan sebesar ${formatRupiah(payAmount)} berhasil dicatat.`,
-      });
-      await loadData();
-    } catch (err) {
-      setPayError(err instanceof LinkKasApiError ? err.message : "Gagal mencatat pelunasan.");
-    } finally {
-      setPayBusy(false);
-    }
+    });
   };
 
-  const handleWriteOff = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleWriteOff = () => {
     if (!writeOffTarget) return;
-    if (writeOffReason.trim().length < 5) {
-      setWriteOffError("Alasan penghapusan wajib diisi minimal 5 karakter.");
-      return;
-    }
-    setWriteOffBusy(true);
-    setWriteOffError(null);
-    try {
-      await apiFetch(`/api/v1/receivables/${writeOffTarget.id}/write-off`, {
-        method: "POST",
-        body: { reason: writeOffReason.trim() },
-      });
-      if (writeOffDialogRef.current) writeOffDialogRef.current.returnValue = "";
+    const target = writeOffTarget;
+    void run("Jadikan kerugian", async () => {
+      await apiFetch(`/api/v1/receivables/${target.id}/write-off`, { method: "POST", body: { reason: writeOffReason.trim() } });
+      notify("Piutang dipindahkan ke status Kerugian dan dicatat sebagai pengeluaran.", "info");
       setWriteOffTarget(null);
-      setWriteOffReason("");
-      setToast({
-        id: Date.now(),
-        tone: "success",
-        message: "Sisa catatan dijadikan kerugian dan otomatis masuk ke pengeluaran aktif gerai.",
-      });
-      await loadData();
-    } catch (err) {
-      setWriteOffError(
-        err instanceof LinkKasApiError ? err.message : "Gagal memproses status kerugian."
-      );
-    } finally {
-      setWriteOffBusy(false);
-    }
+    });
   };
 
-  const handleExportPnl = async () => {
-    setExporting(true);
-    try {
-      const params = new URLSearchParams({ type: "pnl", startDate, endDate });
-      if (scopeFilter !== "ALL" && scopeFilter !== "CENTRAL") {
-        params.set("outletId", scopeFilter);
-      }
-      const filename = await downloadCsvExport(
-        `/api/v1/exports/report?${params.toString()}`,
-        `linkas-pnl-${startDate}-${endDate}.csv`
-      );
-      setToast({
-        id: Date.now(),
-        tone: "success",
-        message: `Laporan P&L berhasil diunduh (${filename}).`,
-      });
-    } catch (err) {
-      setToast({
-        id: Date.now(),
-        tone: "error",
-        message:
-          err instanceof LinkKasApiError
-            ? err.message
-            : "Gagal mengunduh laporan P&L. Coba lagi nanti, ya.",
-      });
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Home" || e.key === "End") {
-      e.preventDefault();
-      setTab((prev) => (prev === "pengeluaran" ? "piutang" : "pengeluaran"));
-    }
-  };
-
-  const openRecCount =
-    (receivables?.summary.openCount ?? 0) + (receivables?.summary.partialCount ?? 0);
+  const tabClass = (active: boolean) =>
+    `cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+      active ? "bg-white text-slate-900 shadow-2xs dark:bg-[#111827] dark:text-white" : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+    }`;
+  const statusTone = (s: ReceivableStatus) =>
+    s === "SETTLED" ? "text-[#15803D] dark:text-emerald-400" : s === "WRITTEN_OFF" ? "text-rose-600 dark:text-rose-400" : "text-amber-700 dark:text-amber-400";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold leading-tight">Pengeluaran &amp; Piutang</h1>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={loadData}
-            aria-label="Muat ulang data"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-secondary)",
-            }}
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          </button>
-          {tab === "pengeluaran" && (
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={handleExportPnl}
-              className="lk-btn-primary min-h-[40px] px-3.5 text-xs"
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>{exporting ? "Menyiapkan…" : "Unduh P&L CSV"}</span>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Pengeluaran & Piutang</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Pantau biaya operasional gerai maupun pusat serta kelola pelunasan piutang pelanggan. Rentang 30 hari sampai {formatDateId(selectedDate)}.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 self-start">
+          <LinkasCalendarPopover selectedDate={selectedDate} onSelectDate={setSelectedDate} />
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            <button type="button" onClick={() => setSubTab("pengeluaran")} className={tabClass(subTab === "pengeluaran")}>
+              Pengeluaran & Laba
             </button>
-          )}
+            <button type="button" onClick={() => setSubTab("piutang")} className={tabClass(subTab === "piutang")}>
+              Piutang ({openReceivables.length})
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Single-Row Accessible Tabs (modern-web-guidance: tabs) */}
-      <div role="tablist" aria-label="Menu pengeluaran dan piutang" className="lk-tablist">
-        <button
-          id={tabExpId}
-          role="tab"
-          type="button"
-          aria-selected={tab === "pengeluaran"}
-          aria-controls={panelExpId}
-          tabIndex={tab === "pengeluaran" ? 0 : -1}
-          onKeyDown={handleTabKeyDown}
-          onClick={() => setTab("pengeluaran")}
-          className="lk-tab"
-        >
-          Pengeluaran &amp; Laba
-        </button>
-        <button
-          id={tabRecId}
-          role="tab"
-          type="button"
-          aria-selected={tab === "piutang"}
-          aria-controls={panelRecId}
-          tabIndex={tab === "piutang" ? 0 : -1}
-          onKeyDown={handleTabKeyDown}
-          onClick={() => setTab("piutang")}
-          className="lk-tab inline-flex items-center gap-2"
-        >
-          <span>Piutang</span>
-          {openRecCount > 0 && (
-            <span
-              className="tabular-rupiah rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
-              style={{ backgroundColor: "var(--accent-warm)" }}
-            >
-              {openRecCount}
-            </span>
-          )}
-        </button>
-      </div>
+      {subTab === "pengeluaran" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Laba Kotor (Semua Gerai)</p>
+              <p className="mt-2 font-mono text-xl font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(grossProfitTotal)}</p>
+              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Akumulasi tarif transaksi aktif</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Biaya Gerai</p>
+              <p className="mt-2 font-mono text-xl font-bold text-amber-700 tabular-nums dark:text-amber-400">-{formatRp(outletCostTotal)}</p>
+              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">{activeExpenses.filter((e) => e.outletId).length} pos aktif operasional gerai</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Biaya Pusat</p>
+              <p className="mt-2 font-mono text-xl font-bold text-rose-600 tabular-nums dark:text-rose-400">-{formatRp(centralCostTotal)}</p>
+              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">{activeExpenses.filter((e) => !e.outletId).length} pos operasional umum/pusat</p>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/25 bg-white p-5 dark:border-emerald-400/25 dark:bg-[#111827]">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Laba Bersih</p>
+              <p className="mt-2 font-mono text-xl font-bold text-[#15803D] tabular-nums dark:text-emerald-400">{formatRp(netProfitTotal)}</p>
+              <p className="mt-1.5 text-[11px] text-[#15803D] dark:text-emerald-400">Setelah seluruh pengeluaran aktif</p>
+            </div>
+          </div>
 
-      {/* TAB 1: PENGELUARAN & P&L */}
-      {tab === "pengeluaran" && (
-        <div id={panelExpId} role="tabpanel" aria-labelledby={tabExpId} className="space-y-5">
-          {/* Ringkasan P&L */}
-          {dashboard && (
-            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div
-                className="rounded-2xl border p-4"
-                style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-              >
-                <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                  Laba kotor
-                </p>
-                <p className="tabular-rupiah mt-1 text-base font-bold">
-                  {formatRupiah(dashboard.kpi.grossProfit)}
-                </p>
+          <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+                  {(["Semua", "Gerai", "Pusat"] as const).map((sc) => (
+                    <button key={sc} type="button" onClick={() => setScopeFilter(sc)} className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${scopeFilter === sc ? "bg-white text-slate-900 shadow-2xs dark:bg-[#111827] dark:text-white" : "text-slate-600 dark:text-slate-400"}`}>
+                      {sc}
+                    </button>
+                  ))}
+                </div>
+                <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} aria-label="Filter kategori pengeluaran" className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-white">
+                  <option value="Semua">Semua Kategori</option>
+                  {EXPENSE_CATEGORY_OPTIONS.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div
-                className="rounded-2xl border p-4"
-                style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-              >
-                <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                  Biaya gerai
-                </p>
-                <p className="tabular-rupiah mt-1 text-base font-bold">
-                  {formatRupiah(dashboard.kpi.outletExpense)}
-                </p>
-              </div>
-              <div
-                className="rounded-2xl border p-4"
-                style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-              >
-                <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                  Biaya pusat
-                </p>
-                <p className="tabular-rupiah mt-1 text-base font-bold">
-                  {formatRupiah(dashboard.kpi.centralExpense)}
-                </p>
-              </div>
-              <div
-                className="flex items-center justify-between gap-2 rounded-2xl border p-4"
-                style={{
-                  backgroundColor: "var(--accent-primary-soft)",
-                  borderColor: "color-mix(in srgb, var(--accent-primary) 25%, transparent)",
-                }}
-              >
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold" style={{ color: "var(--accent-primary)" }}>
-                    Laba bersih
-                  </p>
-                  <p className="tabular-rupiah mt-1 text-base font-bold" style={{ color: "var(--accent-primary)" }}>
-                    {formatRupiah(dashboard.kpi.netBusinessProfit)}
-                  </p>
-                </div>
-                <div
-                  className="hidden h-11 w-11 shrink-0 overflow-hidden rounded-xl border sm:block"
-                  style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
-                >
-                  <Image
-                    src="/illustrations/laporan-bulanan.webp"
-                    alt=""
-                    width={44}
-                    height={44}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              </div>
-            </section>
-          )}
+              <button type="button" onClick={() => setExpModalOpen(true)} className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#00529C] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#003E78] dark:bg-[#0066C0] dark:hover:bg-[#1679D4]">
+                <Plus className="h-4 w-4" />
+                <span>Tambah Pengeluaran</span>
+              </button>
+            </div>
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {/* Form Catat Pengeluaran Owner (Gerai / Pusat) */}
-            <section
-              className="rounded-3xl border p-5"
-              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-            >
-              <h2 className="text-base font-bold">Tambah pengeluaran</h2>
-
-              {expError && (
-                <div
-                  role="alert"
-                  className="mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-medium"
-                  style={{
-                    backgroundColor: "var(--status-danger-soft)",
-                    color: "var(--status-danger)",
-                  }}
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{expError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleCreateExpense} className="mt-4 space-y-3">
-                <div>
-                  <label htmlFor="owner-exp-outlet" className="mb-1 block text-xs font-semibold">
-                    Beban biaya untuk
-                  </label>
-                  <select
-                    id="owner-exp-outlet"
-                    value={expOutletId}
-                    onChange={(e) => setExpOutletId(e.target.value)}
-                    className="lk-input min-h-[44px] py-2 text-sm"
-                  >
-                    <option value="CENTRAL">Pengeluaran Pusat (Umum)</option>
-                    {outlets
-                      .filter((o) => o.isActive)
-                      .map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.code} · {o.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="owner-exp-cat" className="mb-1 block text-xs font-semibold">
-                    Kategori
-                  </label>
-                  <select
-                    id="owner-exp-cat"
-                    value={expCategory}
-                    onChange={(e) => setExpCategory(e.target.value)}
-                    className="lk-input min-h-[44px] py-2 text-sm"
-                  >
-                    {EXPENSE_CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="owner-exp-amount" className="mb-1 block text-xs font-semibold">
-                    Nominal (Rp)
-                  </label>
-                  <input
-                    id="owner-exp-amount"
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    value={formatInputDigits(expAmount)}
-                    onChange={(e) => setExpAmount(parseDigits(e.target.value))}
-                    placeholder="Contoh: 1.500.000"
-                    className="lk-input tabular-rupiah min-h-[44px] py-2"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="owner-exp-date" className="mb-1 block text-xs font-semibold">
-                    Tanggal bisnis
-                  </label>
-                  <input
-                    id="owner-exp-date"
-                    type="date"
-                    value={expDate}
-                    onChange={(e) => setExpDate(e.target.value)}
-                    className="lk-input min-h-[44px] py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="owner-exp-note" className="mb-1 block text-xs font-semibold">
-                    Keterangan
-                  </label>
-                  <input
-                    id="owner-exp-note"
-                    type="text"
-                    required
-                    maxLength={200}
-                    value={expNote}
-                    onChange={(e) => setExpNote(e.target.value)}
-                    placeholder="Contoh: Sewa bulanan kios Gerai 2"
-                    className="lk-input min-h-[44px] py-2 text-sm"
-                  />
-                </div>
-
-                <button type="submit" disabled={expBusy} className="lk-btn-primary w-full">
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>{expBusy ? "Menyimpan…" : "Simpan Pengeluaran"}</span>
-                </button>
-              </form>
-            </section>
-
-            {/* Daftar Pengeluaran & Filter */}
-            <section className="space-y-3 lg:col-span-2">
-              <div
-                className="grid grid-cols-2 gap-2.5 rounded-2xl border p-3 sm:grid-cols-4"
-                style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-              >
-                <div>
-                  <label htmlFor="exp-flt-start" className="mb-1 block text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                    Dari
-                  </label>
-                  <input
-                    id="exp-flt-start"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="lk-input min-h-[40px] px-2.5 py-1.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="exp-flt-end" className="mb-1 block text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                    Sampai
-                  </label>
-                  <input
-                    id="exp-flt-end"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="lk-input min-h-[40px] px-2.5 py-1.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="exp-flt-scope" className="mb-1 block text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                    Cakupan
-                  </label>
-                  <select
-                    id="exp-flt-scope"
-                    value={scopeFilter}
-                    onChange={(e) => setScopeFilter(e.target.value)}
-                    className="lk-input min-h-[40px] px-2.5 py-1.5 text-xs"
-                  >
-                    <option value="ALL">Semua (Gerai + Pusat)</option>
-                    <option value="CENTRAL">Pusat saja</option>
-                    {outlets.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.code} · {o.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="exp-flt-cat" className="mb-1 block text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                    Kategori
-                  </label>
-                  <select
-                    id="exp-flt-cat"
-                    value={catFilter}
-                    onChange={(e) => setCatFilter(e.target.value)}
-                    className="lk-input min-h-[40px] px-2.5 py-1.5 text-xs"
-                  >
-                    <option value="">Semua kategori</option>
-                    {EXPENSE_CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <h2 id={expTableId} className="text-sm font-bold">
-                  Daftar pengeluaran ({expenses?.data.length ?? 0} catatan)
-                </h2>
-                <span className="tabular-rupiah text-xs font-bold">
-                  Total aktif {formatRupiah(expenses?.totalActiveAmount ?? 0)}
-                </span>
-              </div>
-
-              {loading ? (
-                <div className="h-44 animate-pulse rounded-2xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-              ) : !expenses || expenses.data.length === 0 ? (
-                <div
-                  className="rounded-3xl border p-8 text-center text-xs"
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  Belum ada catatan pengeluaran pada filter yang Anda pilih.
-                </div>
-              ) : (
-                <div
-                  tabIndex={0}
-                  role="region"
-                  aria-labelledby={expTableId}
-                  className="lk-table-wrapper"
-                >
-                  <table className="lk-table lk-table-stackable">
-                    <thead>
-                      <tr>
-                        <th scope="col">Keterangan</th>
-                        <th scope="col">Lokasi</th>
-                        <th scope="col">Kategori</th>
-                        <th scope="col">Nominal</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Aksi</th>
+            <div className="-mx-5 overflow-x-auto px-5">
+              <table className="w-full min-w-[680px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-slate-200/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
+                    <th className="py-3 pr-4">Cakupan & Gerai</th>
+                    <th className="px-4 py-3">Kategori & Keterangan</th>
+                    <th className="px-4 py-3">Dicatat Oleh</th>
+                    <th className="px-4 py-3 text-right">Nominal</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="py-3 pl-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm dark:divide-slate-800/80">
+                  {filteredExpenses.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                        Tidak ada catatan pengeluaran untuk filter ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredExpenses.map((ex) => (
+                      <tr key={ex.id} className={ex.status === "VOIDED" ? "opacity-60" : ""}>
+                        <td className="py-3.5 pr-4 align-top">
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#00529C] dark:bg-slate-800/80 dark:text-[#60B2FF]">
+                              {ex.outletId ? <Receipt className="h-3.5 w-3.5" /> : <Building2 className="h-3.5 w-3.5" />}
+                            </span>
+                            <div>
+                              <p className="text-xs font-semibold text-slate-900 dark:text-white">{ex.outletName ?? "Pengeluaran Pusat (Umum)"}</p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {ex.outletId ? "Gerai" : "Pusat"} · {formatBusinessDate(ex.businessDate)}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <p className="text-xs font-semibold text-slate-900 dark:text-white">{expenseCategoryLabel(ex.category)}</p>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{ex.note}</p>
+                          {ex.voidReason && <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">Alasan batal: {ex.voidReason}</p>}
+                        </td>
+                        <td className="px-4 py-3.5 align-top font-mono text-xs text-slate-600 dark:text-slate-300">{ex.createdByName}</td>
+                        <td className="px-4 py-3.5 text-right align-top font-mono text-sm font-bold text-rose-600 tabular-nums dark:text-rose-400">-{formatRp(ex.amount)}</td>
+                        <td className="px-4 py-3.5 align-top">
+                          <span className={`text-xs font-semibold ${ex.status === "ACTIVE" ? "text-[#15803D] dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>{ex.status === "ACTIVE" ? "Aktif" : "Dibatalkan"}</span>
+                        </td>
+                        <td className="py-3.5 pl-4 text-right align-top">
+                          {ex.status === "ACTIVE" ? (
+                            <button type="button" onClick={() => { setCancelExpTarget(ex); setCancelExpReason("Salah input nominal / duplikat"); }} className="cursor-pointer text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400">
+                              Batalkan
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {expenses.data.map((ex) => (
-                        <tr key={ex.id}>
-                          <th scope="row">
-                            <span className="block text-xs font-semibold leading-snug">
-                              {ex.note}
-                            </span>
-                            <span className="block text-[11px] font-normal" style={{ color: "var(--text-muted)" }}>
-                              {formatWibDate(ex.businessDate)} · {formatWibTime(ex.createdAt)} ·{" "}
-                              {ex.createdByName}
-                            </span>
-                            {ex.voidReason && (
-                              <span
-                                className="mt-1 block text-[11px]"
-                                style={{ color: "var(--status-danger)" }}
-                              >
-                                Alasan batal: {ex.voidReason}
-                              </span>
-                            )}
-                          </th>
-                          <td data-label="Lokasi" className="text-xs">
-                            {ex.outletName ?? (
-                              <span
-                                className="rounded px-1.5 py-0.5 text-[11px] font-semibold"
-                                style={{
-                                  backgroundColor: "var(--accent-warm-soft)",
-                                  color: "var(--accent-warm)",
-                                }}
-                              >
-                                Pusat
-                              </span>
-                            )}
-                          </td>
-                          <td data-label="Kategori" className="text-xs">
-                            {categoryLabel(ex.category)}
-                          </td>
-                          <td data-label="Nominal" className="tabular-rupiah text-xs font-bold">
-                            {formatRupiah(ex.amount)}
-                          </td>
-                          <td data-label="Status">
-                            <StatusBadge
-                              tone={ex.status === "ACTIVE" ? "success" : "danger"}
-                              label={ex.status === "ACTIVE" ? "Aktif" : "Dibatalkan"}
-                            />
-                          </td>
-                          <td data-label="Aksi">
-                            {ex.status === "ACTIVE" ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setVoidExpTarget(ex);
-                                  setVoidExpReason("");
-                                  setVoidExpError(null);
-                                }}
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold"
-                                style={{
-                                  backgroundColor: "var(--bg-surface)",
-                                  borderColor: "var(--border-strong)",
-                                  color: "var(--status-danger)",
-                                }}
-                              >
-                                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Batalkan</span>
-                              </button>
-                            ) : (
-                              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                                —
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: UANG BELUM KEMBALI (BR-17) */}
-      {tab === "piutang" && (
-        <div id={panelRecId} role="tabpanel" aria-labelledby={tabRecId} className="space-y-5">
-          {/* Ringkasan Piutang Aktif */}
-          <div
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-4"
-            style={{
-              backgroundColor: "var(--accent-warm-soft)",
-              borderColor: "color-mix(in srgb, var(--accent-warm) 35%, transparent)",
-            }}
-          >
-            <div>
-              <p className="text-xs font-semibold" style={{ color: "var(--accent-warm)" }}>
-                Total piutang aktif
-              </p>
-              <p className="tabular-rupiah mt-1 text-2xl font-bold" style={{ color: "var(--accent-warm)" }}>
-                {formatRupiah(receivables?.summary.totalOutstanding ?? 0)}
-              </p>
+      {subTab === "piutang" && (
+        <div className="space-y-6">
+          <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400">
+                <Wallet className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Piutang Aktif (Belum Kembali)</p>
+                <p className="mt-0.5 font-display text-2xl font-bold text-amber-700 tabular-nums dark:text-amber-400">{formatRp(activeReceivableTotal)}</p>
+              </div>
             </div>
-            <p className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-              {receivables?.summary.openCount ?? 0} belum lunas ·{" "}
-              {receivables?.summary.partialCount ?? 0} sebagian
-            </p>
+            <button type="button" onClick={() => setRecModalOpen(true)} className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#00529C] px-4 text-xs font-semibold text-white hover:bg-[#003E78] dark:bg-[#0066C0] dark:hover:bg-[#1679D4]">
+              <Plus className="h-4 w-4" />
+              <span>Catat Piutang</span>
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {/* Form Tambah Uang Belum Kembali */}
-            <section
-              className="rounded-3xl border p-5"
-              style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-            >
-              <h2 className="text-base font-bold">Catat piutang</h2>
-
-              {recError && (
-                <div
-                  role="alert"
-                  className="mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-medium"
-                  style={{
-                    backgroundColor: "var(--status-danger-soft)",
-                    color: "var(--status-danger)",
-                  }}
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{recError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleCreateReceivable} className="mt-4 space-y-3">
-                <div>
-                  <label htmlFor="owner-rec-outlet" className="mb-1 block text-xs font-semibold">
-                    Gerai terkait
-                  </label>
-                  <select
-                    id="owner-rec-outlet"
-                    value={recOutletId}
-                    onChange={(e) => setRecOutletId(e.target.value)}
-                    className="lk-input min-h-[44px] py-2 text-sm"
-                  >
-                    {outlets
-                      .filter((o) => o.isActive)
-                      .map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.code} · {o.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <fieldset className="space-y-1.5">
-                  <legend className="mb-1 text-xs font-semibold">Kategori</legend>
-                  {RECEIVABLE_TYPES.map((t) => (
-                    <label key={t.value} className="lk-radio-tile py-2">
-                      <input
-                        type="radio"
-                        name="ownerRecType"
-                        value={t.value}
-                        checked={recType === t.value}
-                        onChange={() => setRecType(t.value)}
-                        className="h-4 w-4 shrink-0"
-                      />
-                      <span>
-                        <span className="block text-xs font-bold">{t.label}</span>
-                        <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
-                          {t.hint}
-                        </span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-
-                <div>
-                  <label htmlFor="owner-rec-party" className="mb-1 block text-xs font-semibold">
-                    Nama pelanggan / pihak terkait
-                  </label>
-                  <input
-                    id="owner-rec-party"
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={recParty}
-                    onChange={(e) => setRecParty(e.target.value)}
-                    placeholder="Contoh: Pak Dedi (Warung Sebelah)"
-                    className="lk-input min-h-[44px] py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="owner-rec-amount" className="mb-1 block text-xs font-semibold">
-                    Nominal belum kembali (Rp)
-                  </label>
-                  <input
-                    id="owner-rec-amount"
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    value={formatInputDigits(recAmount)}
-                    onChange={(e) => setRecAmount(parseDigits(e.target.value))}
-                    placeholder="Contoh: 250.000"
-                    className="lk-input tabular-rupiah min-h-[44px] py-2"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="owner-rec-note" className="mb-1 block text-xs font-semibold">
-                    Kronologi / catatan (min. 5 karakter)
-                  </label>
-                  <textarea
-                    id="owner-rec-note"
-                    rows={2}
-                    required
-                    maxLength={300}
-                    value={recNote}
-                    onChange={(e) => setRecNote(e.target.value)}
-                    placeholder="Contoh: Salah kirim nominal, penerima sepakat mengembalikan besok"
-                    className="lk-input min-h-[68px] text-sm"
-                  />
-                </div>
-
-                <button type="submit" disabled={recBusy} className="lk-btn-primary w-full">
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>{recBusy ? "Menyimpan…" : "Simpan Catatan"}</span>
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-1.5">
+              {RECEIVABLE_FILTERS.map((st) => (
+                <button key={st} type="button" onClick={() => setRecStatusFilter(st)} className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${recStatusFilter === st ? "border-transparent bg-[#00529C] text-white dark:bg-[#0066C0]" : "border-slate-200/80 bg-white text-slate-600 hover:border-[#0066C0] dark:border-slate-700 dark:bg-[#111827] dark:text-slate-300"}`}>
+                  {st === "Semua" ? "Semua" : RECEIVABLE_STATUS_LABEL[st]}
                 </button>
-              </form>
-            </section>
+              ))}
+            </div>
 
-            {/* Daftar Uang Belum Kembali Lintas Gerai */}
-            <section className="space-y-3 lg:col-span-2">
-              <div className="flex flex-wrap gap-2.5">
-                <select
-                  aria-label="Filter gerai uang belum kembali"
-                  value={recOutletFilter}
-                  onChange={(e) => setRecOutletFilter(e.target.value)}
-                  className="lk-input min-h-[42px] w-auto py-2 text-xs"
-                >
-                  <option value="">Semua gerai</option>
-                  {outlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.code} · {o.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter status uang belum kembali"
-                  value={recStatusFilter}
-                  onChange={(e) => setRecStatusFilter(e.target.value)}
-                  className="lk-input min-h-[42px] w-auto py-2 text-xs"
-                >
-                  <option value="">Semua status</option>
-                  <option value="OPEN">Belum Lunas</option>
-                  <option value="PARTIAL">Sebagian</option>
-                  <option value="SETTLED">Lunas</option>
-                  <option value="WRITTEN_OFF">Kerugian</option>
-                </select>
+            {filteredReceivables.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-400">
+                Tidak ada data piutang pada status {recStatusFilter === "Semua" ? "mana pun" : RECEIVABLE_STATUS_LABEL[recStatusFilter]}.
               </div>
-
-              {loading ? (
-                <div className="h-44 animate-pulse rounded-2xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-              ) : !receivables || receivables.data.length === 0 ? (
-                <div
-                  className="rounded-3xl border p-8 text-center text-xs"
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  Tidak ada catatan kasbon, salah TF, atau dana talangan pada filter ini.
-                </div>
-              ) : (
-                <ul className="space-y-3">
-                  {receivables.data.map((r) => (
-                    <li
-                      key={r.id}
-                      className="rounded-2xl border p-4"
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                      }}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold leading-snug">{r.partyName}</p>
-                          <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
-                            {r.outletName} · {r.type.replace("_", " ")} ·{" "}
-                            {formatWibDate(r.businessDate)}
-                            {r.sourceTxNumber ? ` · ${r.sourceTxNumber}` : ""}
-                          </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {filteredReceivables.map((rec) => {
+                  const remaining = Math.max(0, rec.remainingAmount);
+                  const pct = Math.min(100, Math.round((rec.paidAmount / Math.max(1, rec.amount)) * 100));
+                  const isOpen = remaining > 0 && rec.status !== "WRITTEN_OFF";
+                  return (
+                    <article key={rec.id} className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate font-display text-base font-bold text-slate-900 dark:text-white">{rec.partyName}</p>
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                              {rec.outletName} · {RECEIVABLE_TYPE_LABEL[rec.type]} · {formatBusinessDate(rec.businessDate)}
+                            </p>
+                          </div>
+                          <span className={`shrink-0 text-xs font-semibold ${statusTone(rec.status)}`}>{RECEIVABLE_STATUS_LABEL[rec.status]}</span>
                         </div>
-                        {receivableBadge(r.status)}
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{rec.note}</p>
+                        <div className="space-y-2 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-800/80">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-slate-500 dark:text-slate-400">Sisa belum kembali</span>
+                            <span className="font-mono text-sm font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(remaining)}</span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-[#E3DDD1] dark:bg-white/10">
+                            <div style={{ width: `${pct}%` }} className={`h-full rounded-full ${rec.status === "WRITTEN_OFF" ? "bg-rose-500" : "bg-[#15803D] dark:bg-emerald-400"}`} />
+                          </div>
+                          <div className="flex items-center justify-between font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            <span>Dibayar: {formatRp(rec.paidAmount)}</span>
+                            <span>Total: {formatRp(rec.amount)}</span>
+                          </div>
+                        </div>
                       </div>
-
-                      <p className="mt-2 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                        {r.note}
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 text-xs">
-                        <span style={{ color: "var(--text-muted)" }}>
-                          Total {formatRupiah(r.amount)} · Terbayar {formatRupiah(r.paidAmount)}
-                        </span>
-                        <span className="tabular-rupiah text-sm font-bold">
-                          Sisa {formatRupiah(r.remainingAmount)}
-                        </span>
-                      </div>
-
-                      {(r.status === "OPEN" || r.status === "PARTIAL") && (
-                        <div
-                          className="mt-3 flex flex-col gap-2 border-t pt-3 sm:flex-row"
-                          style={{ borderColor: "var(--border-subtle)" }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPayTarget(r);
-                              setPayAmount(r.remainingAmount);
-                              setPayMethod("CASH");
-                              setPayNote("");
-                              setPayError(null);
-                            }}
-                            className="lk-btn-primary min-h-[42px] flex-1 text-xs"
-                          >
-                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      {isOpen && (
+                        <div className="flex items-center gap-2.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+                          <button type="button" onClick={() => { setPayTarget(rec); setPayAmount(String(remaining)); setPayMethod("CASH"); }} className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#15803D] text-xs font-semibold text-white hover:bg-emerald-700">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
                             <span>Catat Pelunasan</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWriteOffTarget(r);
-                              setWriteOffReason("");
-                              setWriteOffError(null);
-                            }}
-                            className="lk-btn-secondary min-h-[42px] flex-1 text-xs"
-                            style={{ color: "var(--status-danger)" }}
-                          >
-                            <FileWarning className="h-4 w-4" aria-hidden="true" />
+                          <button type="button" onClick={() => setWriteOffTarget(rec)} className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-200 px-3.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400 dark:hover:bg-rose-950/30">
+                            <AlertTriangle className="h-3.5 w-3.5" />
                             <span>Jadikan Kerugian</span>
                           </button>
                         </div>
                       )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Modal Batalkan Pengeluaran */}
-      <dialog
-        ref={voidExpDialogRef}
-        className="lk-dialog"
-        aria-labelledby={voidExpTitleId}
-        onClose={() => {
-          if (voidExpDialogRef.current) voidExpDialogRef.current.returnValue = "";
-          setVoidExpTarget(null);
-        }}
-      >
-        {voidExpTarget && (
-          <form onSubmit={handleVoidExpense} className="p-6">
-            <h1 id={voidExpTitleId} className="text-lg font-bold">
-              Batalkan catatan pengeluaran?
-            </h1>
-            <p className="mt-1.5 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Pengeluaran <strong>{voidExpTarget.note}</strong> sebesar{" "}
-              <strong className="tabular-rupiah">{formatRupiah(voidExpTarget.amount)}</strong> akan
-              berstatus Dibatalkan dan tidak mengurangi keuntungan bersih lagi.
-            </p>
-            {voidExpError && (
-              <p
-                role="alert"
-                className="mt-3 rounded-xl px-3 py-2 text-xs font-medium"
-                style={{
-                  backgroundColor: "var(--status-danger-soft)",
-                  color: "var(--status-danger)",
-                }}
-              >
-                {voidExpError}
-              </p>
-            )}
-            <div className="mt-4">
-              <label htmlFor="void-exp-reason" className="mb-1 block text-xs font-semibold">
-                Alasan pembatalan (min. 5 karakter)
-              </label>
-              <textarea
-                id="void-exp-reason"
-                rows={2}
-                required
-                maxLength={300}
-                value={voidExpReason}
-                onChange={(e) => setVoidExpReason(e.target.value)}
-                placeholder="Contoh: Salah input nominal, sudah diganti catatan baru"
-                className="lk-input min-h-[68px]"
-              />
+      {expModalOpen && (
+        <div role="dialog" aria-modal="true" onClick={() => setExpModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <form onSubmit={handleCreateExpense} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tambah Pengeluaran</h2>
+              <button type="button" onClick={() => setExpModalOpen(false)} aria-label="Tutup modal pengeluaran" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
             </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                autoFocus
-                disabled={voidExpBusy}
-                onClick={() => setVoidExpTarget(null)}
-                className="lk-btn-secondary w-full sm:w-auto"
-              >
-                Batal
-              </button>
-              <button type="submit" disabled={voidExpBusy} className="lk-btn-danger w-full sm:w-auto">
-                {voidExpBusy ? "Memproses…" : "Batalkan Pengeluaran"}
-              </button>
+            <div className="grid grid-cols-2 gap-2">
+              {(["Gerai", "Pusat"] as const).map((sc) => (
+                <button key={sc} type="button" onClick={() => setExpScope(sc)} className={`h-10 cursor-pointer rounded-xl border text-xs font-semibold transition-colors ${expScope === sc ? "border-[#0066C0] bg-[#EBF4FC] text-[#00529C] dark:bg-[#0E2A4F] dark:text-[#60B2FF]" : "border-slate-200/80 text-slate-600 dark:border-slate-700 dark:text-slate-400"}`}>
+                  Biaya {sc}
+                </button>
+              ))}
             </div>
-          </form>
-        )}
-      </dialog>
-
-      {/* Modal Pelunasan Piutang */}
-      <dialog
-        ref={payDialogRef}
-        className="lk-dialog"
-        aria-labelledby={payTitleId}
-        onClose={() => {
-          if (payDialogRef.current) payDialogRef.current.returnValue = "";
-          setPayTarget(null);
-        }}
-      >
-        {payTarget && (
-          <form onSubmit={handleRecordPayment} className="p-6">
-            <h1 id={payTitleId} className="text-lg font-bold">
-              Catat pelunasan
-            </h1>
-            <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>
-              {payTarget.partyName} ({payTarget.outletName}) · Sisa{" "}
-              <strong className="tabular-rupiah">{formatRupiah(payTarget.remainingAmount)}</strong>.
-            </p>
-            {payError && (
-              <p
-                role="alert"
-                className="mt-3 rounded-xl px-3 py-2 text-xs font-medium"
-                style={{
-                  backgroundColor: "var(--status-danger-soft)",
-                  color: "var(--status-danger)",
-                }}
-              >
-                {payError}
-              </p>
-            )}
-            <div className="mt-4 space-y-3">
+            {expScope === "Gerai" && (
               <div>
-                <label htmlFor="owner-pay-amount" className="mb-1 block text-xs font-semibold">
-                  Nominal diterima (Rp)
-                </label>
-                <input
-                  id="owner-pay-amount"
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  value={formatInputDigits(payAmount)}
-                  onChange={(e) => setPayAmount(parseDigits(e.target.value))}
-                  className="lk-input tabular-rupiah"
-                />
-              </div>
-              <div>
-                <label htmlFor="owner-pay-method" className="mb-1 block text-xs font-semibold">
-                  Diterima melalui
-                </label>
-                <select
-                  id="owner-pay-method"
-                  value={payMethod}
-                  onChange={(e) => setPayMethod(e.target.value as "CASH" | "TRANSFER" | "QRIS")}
-                  className="lk-input"
-                >
-                  <option value="CASH">Tunai (masuk laci)</option>
-                  <option value="TRANSFER">Transfer bank</option>
-                  <option value="QRIS">QRIS</option>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Pilih Gerai</label>
+                <select value={expOutletId} onChange={(e) => setExpOutletId(e.target.value)} className={inputClass}>
+                  {outlets.filter((o) => o.isActive).map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
                 </select>
               </div>
-              <div>
-                <label htmlFor="owner-pay-note" className="mb-1 block text-xs font-semibold">
-                  Catatan (opsional)
-                </label>
-                <input
-                  id="owner-pay-note"
-                  type="text"
-                  maxLength={200}
-                  value={payNote}
-                  onChange={(e) => setPayNote(e.target.value)}
-                  placeholder="Contoh: Dilunasi langsung ke Owner"
-                  className="lk-input"
-                />
-              </div>
-            </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                disabled={payBusy}
-                onClick={() => setPayTarget(null)}
-                className="lk-btn-secondary w-full sm:w-auto"
-              >
-                Batal
-              </button>
-              <button type="submit" disabled={payBusy} className="lk-btn-primary w-full sm:w-auto">
-                {payBusy ? "Menyimpan…" : "Simpan Pelunasan"}
-              </button>
-            </div>
-          </form>
-        )}
-      </dialog>
-
-      {/* Modal Jadikan Kerugian (Write-Off Owner Only) */}
-      <dialog
-        ref={writeOffDialogRef}
-        className="lk-dialog"
-        aria-labelledby={writeOffTitleId}
-        onClose={() => {
-          if (writeOffDialogRef.current) writeOffDialogRef.current.returnValue = "";
-          setWriteOffTarget(null);
-        }}
-      >
-        {writeOffTarget && (
-          <form onSubmit={handleWriteOff} className="p-6">
-            <h1 id={writeOffTitleId} className="text-lg font-bold">
-              Jadikan sisa tagihan sebagai kerugian?
-            </h1>
-            <p className="mt-1.5 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Sisa sebesar{" "}
-              <strong className="tabular-rupiah">
-                {formatRupiah(writeOffTarget.remainingAmount)}
-              </strong>{" "}
-              atas nama <strong>{writeOffTarget.partyName}</strong> akan otomatis dicatat sebagai
-              pengeluaran aktif {writeOffTarget.outletName} agar laporan laba bersih tetap akurat.
-            </p>
-            {writeOffError && (
-              <p
-                role="alert"
-                className="mt-3 rounded-xl px-3 py-2 text-xs font-medium"
-                style={{
-                  backgroundColor: "var(--status-danger-soft)",
-                  color: "var(--status-danger)",
-                }}
-              >
-                {writeOffError}
-              </p>
             )}
-            <div className="mt-4">
-              <label htmlFor="wo-reason" className="mb-1 block text-xs font-semibold">
-                Alasan penghapusan / kerugian (min. 5 karakter)
-              </label>
-              <textarea
-                id="wo-reason"
-                rows={2}
-                required
-                maxLength={300}
-                value={writeOffReason}
-                onChange={(e) => setWriteOffReason(e.target.value)}
-                placeholder="Contoh: Penerima salah transfer tidak dapat dihubungi lebih dari 30 hari"
-                className="lk-input min-h-[68px]"
-              />
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Kategori</label>
+              <select value={expCategory} onChange={(e) => setExpCategory(e.target.value as ExpenseDto["category"])} className={inputClass}>
+                {EXPENSE_CATEGORY_OPTIONS.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
             </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                autoFocus
-                disabled={writeOffBusy}
-                onClick={() => setWriteOffTarget(null)}
-                className="lk-btn-secondary w-full sm:w-auto"
-              >
-                Batal
-              </button>
-              <button type="submit" disabled={writeOffBusy} className="lk-btn-danger w-full sm:w-auto">
-                {writeOffBusy ? "Memproses…" : "Jadikan Kerugian"}
-              </button>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Nominal (Rp)</label>
+              <input type="text" inputMode="numeric" value={expAmount} onChange={(e) => setExpAmount(e.target.value.replace(/\D/g, ""))} placeholder="Mis. 125000" className={`${inputClass} font-mono tabular-nums`} />
             </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Keterangan</label>
+              <input type="text" value={expNote} maxLength={200} onChange={(e) => setExpNote(e.target.value)} placeholder="Mis. Beli kertas thermal atau dropping kas" className={inputClass} />
+            </div>
+            <button type="submit" disabled={busy} className="h-11 w-full cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Pengeluaran"}</button>
           </form>
-        )}
-      </dialog>
+        </div>
+      )}
 
-      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+      {cancelExpTarget && (
+        <div role="dialog" aria-modal="true" onClick={() => setCancelExpTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Batalkan pengeluaran ini?</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {expenseCategoryLabel(cancelExpTarget.category)} ({formatRp(cancelExpTarget.amount)}) akan ditandai dibatalkan dan tidak mengurangi laba bersih.
+            </p>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Alasan pembatalan</label>
+              <input type="text" value={cancelExpReason} maxLength={300} onChange={(e) => setCancelExpReason(e.target.value)} className={inputClass} />
+            </div>
+            <div className="flex gap-2.5">
+              <button type="button" onClick={() => setCancelExpTarget(null)} className="h-10 flex-1 cursor-pointer rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button>
+              <button type="button" disabled={busy} onClick={handleCancelExpense} className="h-10 flex-1 cursor-pointer rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60">Konfirmasi Batal</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {recModalOpen && (
+        <div role="dialog" aria-modal="true" onClick={() => setRecModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <form onSubmit={handleCreateReceivable} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Catat Piutang Baru</h2>
+              <button type="button" onClick={() => setRecModalOpen(false)} aria-label="Tutup modal piutang" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500"><X className="h-4 w-4" /></button>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Gerai Terkait</label>
+              <select value={recOutletId} onChange={(e) => setRecOutletId(e.target.value)} className={inputClass}>
+                {outlets.filter((o) => o.isActive).map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {RECEIVABLE_TYPE_OPTIONS.map((tp) => (
+                <button key={tp} type="button" onClick={() => setRecType(tp)} className={`h-10 cursor-pointer rounded-xl border text-xs font-semibold transition-colors ${recType === tp ? "border-[#0066C0] bg-[#EBF4FC] text-[#00529C] dark:bg-[#0E2A4F] dark:text-[#60B2FF]" : "border-slate-200/80 text-slate-600 dark:border-slate-700 dark:text-slate-400"}`}>
+                  {RECEIVABLE_TYPE_LABEL[tp]}
+                </button>
+              ))}
+            </div>
+            <input type="text" value={recParty} maxLength={100} onChange={(e) => setRecParty(e.target.value)} placeholder="Nama pelanggan / pihak terkait" className={inputClass} />
+            <input type="text" inputMode="numeric" value={recAmount} onChange={(e) => setRecAmount(e.target.value.replace(/\D/g, ""))} placeholder="Nominal belum kembali (Rp)" className={`${inputClass} font-mono tabular-nums`} />
+            <input type="text" value={recNote} maxLength={300} onChange={(e) => setRecNote(e.target.value)} placeholder="Catatan kronologi singkat (min. 5 karakter)" className={inputClass} />
+            <button type="submit" disabled={busy} className="h-11 w-full cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Piutang"}</button>
+          </form>
+        </div>
+      )}
+
+      {payTarget && (
+        <div role="dialog" aria-modal="true" onClick={() => setPayTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Catat Pelunasan Piutang</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {payTarget.partyName} · Sisa <strong className="font-mono text-slate-900 dark:text-white">{formatRp(Math.max(0, payTarget.remainingAmount))}</strong>
+            </p>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Nominal Dibayar (Rp)</label>
+              <input type="text" inputMode="numeric" value={payAmount} onChange={(e) => setPayAmount(e.target.value.replace(/\D/g, ""))} className={`${inputClass} font-mono font-bold tabular-nums`} />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Masuk Ke</label>
+              <select value={payMethod} onChange={(e) => setPayMethod(e.target.value as PaymentMethod)} className={inputClass}>
+                <option value="CASH">Tunai (masuk laci gerai)</option>
+                <option value="TRANSFER">Transfer rekening agen</option>
+                <option value="QRIS">QRIS</option>
+              </select>
+            </div>
+            <div className="flex gap-2.5">
+              <button type="button" onClick={() => setPayTarget(null)} className="h-10 flex-1 cursor-pointer rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button>
+              <button type="button" disabled={busy} onClick={handlePay} className="h-10 flex-1 cursor-pointer rounded-xl bg-[#15803D] text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">Simpan Pelunasan</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {writeOffTarget && (
+        <div role="dialog" aria-modal="true" onClick={() => setWriteOffTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Jadikan kerugian?</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Sisa {formatRp(Math.max(0, writeOffTarget.remainingAmount))} dari {writeOffTarget.partyName} akan dicatat sebagai kerugian (pengeluaran) agar laba bersih tetap akurat. Tindakan ini permanen.
+            </p>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Alasan</label>
+              <input type="text" value={writeOffReason} maxLength={300} onChange={(e) => setWriteOffReason(e.target.value)} className={inputClass} />
+            </div>
+            <div className="flex gap-2.5">
+              <button type="button" onClick={() => setWriteOffTarget(null)} className="h-10 flex-1 cursor-pointer rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button>
+              <button type="button" disabled={busy} onClick={handleWriteOff} className="h-10 flex-1 cursor-pointer rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60">Jadikan Kerugian</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
-  );
-}
-
-export default function OwnerPengeluaranPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-      }
-    >
-      <OwnerPengeluaranInner />
-    </Suspense>
   );
 }

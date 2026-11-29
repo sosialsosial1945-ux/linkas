@@ -63,6 +63,8 @@ pub struct VoidRequestDetailDto {
     pub outlet_id: Uuid,
     pub outlet_name: String,
     pub product_name: String,
+    /// Bank / e-wallet pilihan kasir (untuk judul "Transfer BCA").
+    pub provider: Option<String>,
     pub channel: String,
     pub payment_method: String,
     pub principal_amount: i64,
@@ -383,6 +385,7 @@ pub async fn list_void_requests_handler(
                 vr.outlet_id,
                 o.name AS outlet_name,
                 p.name AS product_name,
+                t.provider,
                 t.channel,
                 t.payment_method,
                 t.principal_amount,
