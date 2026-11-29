@@ -42,3 +42,9 @@ Coding **siap jalan penuh** mulai `T-001`, `T-019`, `T-020`, lalu langsung **`T-
 ## Dicek ulang saat `T-001`
 - Versi terbaru Next.js, React, Drizzle, dan model Gemini (`gemini-2.5-flash` bisa sudah diganti). Pin versi yang benar-benar ada saat setup.
 - Versi image di `docker-compose.yml` (Grafana 11.3, Prometheus 2.55, Loki 3.5, collector 0.114) masih jalan; naikkan kalau ada rilis keamanan.
+
+## Catatan rilis 29 Nov 2026 (live)
+
+- Live produksi sementara (trial Railway): https://linkas-web-production.up.railway.app — service `linkas-web` & `linkas-api` memakai image GHCR `ghcr.io/sosialsosial1945-ux/linkas-web|linkas-api:latest` dengan *auto updates* aktif; database tetap Neon pilot (berisi data seed, kosongkan sebelum UAT).
+- Alur rilis: push ke `main` → CI → image GHCR (`APP_VERSION=<sha>`) → Railway menarik `latest` → PWA yang terpasang memuat ulang sendiri lewat pengecekan `/app-version` (docs/09 bagian 1.4).
+- Masih terbuka: akun Railway trial belum diverifikasi (token proyek belum bisa dibuat), domain sendiri belum ada, paket Railway berbayar atau pindah ke VPS sesuai docs/09 setelah trial habis.
