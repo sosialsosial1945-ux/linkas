@@ -1,12 +1,19 @@
 # Konfigurasi produksi Single-VPS yang sudah di-hardening (docs/09 bagian 1.2).
 # HANYA Caddy (port 80/443) yang terekspos ke internet.
-# Postgres, Redis, dan OTel Collector HANYA dapat diakses dari jaringan internal Docker.
+# Postgres & Redis HANYA di jaringan internal Docker; metrik & log internal TIDAK pernah di-publish.
 # Seluruh secret WAJIB diisi lewat file .env.prod (mode chmod 600); tidak ada default lemah.
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   caddy:
     image: caddy:2.9-alpine
     container_name: linkkas-caddy
     restart: unless-stopped
+    logging: *default-logging
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -28,6 +35,51 @@ services:
     depends_on:
       app:
         condition: service_healthy
+      api:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/prod/Dockerfile.api
+    container_name: linkkas-api
+    restart: unless-stopped
+    logging: *default-logging
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      NODE_ENV: production
+      ENABLE_DEMO_LOGIN: "false"
+      RUST_API_HOST: 0.0.0.0
+      RUST_API_PORT: 8080
+      TRUST_PROXY: "true"
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL wajib diisi dengan user least-privilege}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET minimal 64 hex wajib diisi}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      OTEL_SERVICE_NAME: linkkas-api
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: production
+      LOG_LEVEL: info
+    volumes:
+      - /var/lib/linkkas:/var/lib/linkkas:ro
+    networks:
+      - edge_net
+      - internal_net
+    mem_limit: 256m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   app:
     build:
@@ -35,6 +87,7 @@ services:
       dockerfile: infra/prod/Dockerfile
     container_name: linkkas-app
     restart: unless-stopped
+    logging: *default-logging
     read_only: true
     tmpfs:
       - /tmp:noexec,nosuid,size=64m
@@ -46,8 +99,11 @@ services:
       NODE_ENV: production
       APP_TIMEZONE: Asia/Jakarta
       TRUST_PROXY: "true"
+      RUST_API_URL: http://api:8080
+      BACKUP_STATE_FILE: /var/lib/linkkas/backup-last-success
       ALLOWED_ORIGINS: https://${APP_DOMAIN:?APP_DOMAIN wajib diisi}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL wajib diisi dengan user least-privilege}
+      DATABASE_SSL: ${DATABASE_SSL:-false}
       REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD wajib diisi}@redis:6379
       SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET minimal 64 hex wajib diisi}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -64,6 +120,8 @@ services:
       NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: production
       LOG_LEVEL: info
+    volumes:
+      - /var/lib/linkkas:/var/lib/linkkas:ro
     networks:
       - edge_net
       - internal_net
@@ -78,6 +136,7 @@ services:
     image: postgres:16-alpine
     container_name: linkkas-postgres-prod
     restart: unless-stopped
+    logging: *default-logging
     security_opt:
       - no-new-privileges:true
     environment:
@@ -100,6 +159,7 @@ services:
     image: redis:7-alpine
     container_name: linkkas-redis-prod
     restart: unless-stopped
+    logging: *default-logging
     security_opt:
       - no-new-privileges:true
     cap_drop:

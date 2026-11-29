@@ -9,9 +9,9 @@ const contentSecurityPolicy = [
   isProd
     ? "script-src 'self' 'unsafe-inline'"
     : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob:",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https://*.ingest.sentry.io https://*.ingest.de.sentry.io",
   "object-src 'none'",
   "base-uri 'self'",
@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
     "ioredis",
     "pg",
     "@sentry/node",
+    "@opentelemetry/api",
     "@opentelemetry/sdk-node",
     "@opentelemetry/sdk-logs",
     "@opentelemetry/sdk-metrics",

@@ -168,4 +168,55 @@ describe("Security Hardening: Baseline Middleware & Health Endpoint", () => {
     const res = middleware(req);
     expect(res.status).toBe(413);
   });
+
+  it("blocks public access to metrics, internal logs, debug, and internal endpoints with 404", () => {
+    const blockedPaths = [
+      "/metrics",
+      "/api/metrics",
+      "/api/v1/metrics",
+      "/logs",
+      "/api/logs",
+      "/api/v1/logs",
+      "/debug/vars",
+      "/internal/status",
+    ];
+
+    for (const p of blockedPaths) {
+      const req = new NextRequest(`https://linkkas.example${p}`);
+      const res = middleware(req);
+      expect(res.status, `path ${p} harus diblokir 404`).toBe(404);
+    }
+  });
+
+  it("keeps Loki, Prometheus, and Jaeger unpublished and disables Grafana public dashboards", () => {
+    const compose = fs.readFileSync(
+      path.resolve(process.cwd(), "docker-compose.yml"),
+      "utf8"
+    );
+    expect(compose).not.toContain(":3100");
+    expect(compose).not.toContain(":9090");
+    expect(compose).not.toContain(":16686");
+    expect(compose).toContain('GF_PUBLIC_DASHBOARDS_ENABLED: "false"');
+    expect(compose).toContain('GF_AUTH_ANONYMOUS_ENABLED: "false"');
+    expect(compose).toContain('GF_SECURITY_ALLOW_EMBEDDING: "false"');
+    expect(compose).toContain('GF_USERS_AUTO_ASSIGN_ORG: "false"');
+    expect(compose).toContain('GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"');
+    expect(compose).toContain('GF_LOG_FILTERS: "auth:info"');
+
+    const caddy = fs.readFileSync(
+      path.resolve(process.cwd(), "infra/prod/Caddyfile"),
+      "utf8"
+    );
+    expect(caddy).toContain("@blocked_internal");
+    expect(caddy).toContain("/api/metrics");
+    expect(caddy).toContain("/api/logs");
+
+    const vpsHarden = fs.readFileSync(
+      path.resolve(process.cwd(), "infra/prod/vps-harden.sh"),
+      "utf8"
+    );
+    expect(vpsHarden).toContain("/etc/logrotate.d/linkkas");
+    expect(vpsHarden).toContain("rotate 90");
+    expect(vpsHarden).toContain("create 0600 root root");
+  });
 });

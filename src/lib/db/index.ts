@@ -8,6 +8,7 @@
  */
 import { Pool, type PoolConfig } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { scrubStringSecrets } from "@/lib/observability/pii";
 import * as schema from "./schema";
 
 export * from "./schema";
@@ -22,12 +23,24 @@ function requireDatabaseUrl(): string {
   return url;
 }
 
+function isLocalDbHost(connectionString: string): boolean {
+  try {
+    const { hostname } = new URL(connectionString);
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function buildPoolConfig(
   connectionString = requireDatabaseUrl()
 ): PoolConfig {
-  const isLocal =
-    connectionString.includes("@localhost") ||
-    connectionString.includes("@127.0.0.1");
+  const disableSsl =
+    isLocalDbHost(connectionString) || process.env.DATABASE_SSL === "false";
 
   // TLS diatur eksplisit lewat opsi `ssl` di bawah, jadi parameter sslmode /
   // channel_binding di URL dibuang. Selain menghindari peringatan deprecation
@@ -49,9 +62,9 @@ export function buildPoolConfig(
     query_timeout: Number(process.env.DATABASE_QUERY_TIMEOUT_MS ?? 15_000),
     keepAlive: true,
     application_name: process.env.OTEL_SERVICE_NAME ?? "linkkas-web",
-    // Postgres lokal via docker compose tidak memakai TLS; semua host lain
-    // (Neon/VPS) wajib TLS dengan verifikasi sertifikat penuh.
-    ssl: isLocal ? false : { rejectUnauthorized: true },
+    // Postgres lokal / Docker internal network dapat menonaktifkan TLS;
+    // semua host eksternal (Neon/managed DB) wajib TLS dengan verifikasi sertifikat penuh.
+    ssl: disableSsl ? false : { rejectUnauthorized: true },
   };
 }
 
@@ -80,7 +93,7 @@ export function getPool(): Pool {
         JSON.stringify({
           level: "error",
           msg: "Postgres idle client error",
-          err: err.message,
+          err: scrubStringSecrets(err.message),
         })
       );
     });

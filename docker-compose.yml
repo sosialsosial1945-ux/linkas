@@ -59,7 +59,7 @@ services:
       timeout: 3s
       retries: 10
 
-  # Jaeger v2 (v1 sudah end-of-life 31 Des 2025). Menerima OTLP dari collector.
+  # Jaeger v2: TIDAK publish port ke host; hanya diakses lewat Grafana (butuh login)
   jaeger:
     image: cr.jaegertracing.io/jaegertracing/jaeger:2.20.0
     container_name: linkkas-jaeger
@@ -68,13 +68,12 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    ports:
-      - "127.0.0.1:16686:16686" # Jaeger UI
     networks:
       - linkkas_dev_net
     mem_limit: 256m
 
-  # Logs: Loki menerima log OTLP dari collector
+  # Logs internal (Loki): TIDAK publish port ke host; terkunci di jaringan internal Docker
+  # dan hanya bisa dibaca lewat Grafana yang wajib autentikasi.
   loki:
     image: grafana/loki:3.5.0
     container_name: linkkas-loki
@@ -87,8 +86,6 @@ services:
     volumes:
       - ./infra/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
       - loki_data:/loki
-    ports:
-      - "127.0.0.1:3100:3100"
     networks:
       - linkkas_dev_net
     mem_limit: 256m
@@ -106,9 +103,7 @@ services:
     volumes:
       - ./infra/otel/otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
     ports:
-      - "127.0.0.1:4317:4317"   # OTLP gRPC dari app
-      - "127.0.0.1:4318:4318"   # OTLP HTTP dari app
-      - "127.0.0.1:13133:13133" # health check
+      - "127.0.0.1:4318:4318" # OTLP HTTP lokal saja dari app dev (port 8889 metrik tidak di-publish)
     networks:
       - linkkas_dev_net
     mem_limit: 320m
@@ -116,6 +111,7 @@ services:
       - jaeger
       - loki
 
+  # Metrik (Prometheus): TIDAK publish port ke host; hanya diakses Grafana internal
   prometheus:
     image: prom/prometheus:v2.55.1
     container_name: linkkas-prometheus
@@ -131,14 +127,13 @@ services:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
       - prometheus_data:/prometheus
-    ports:
-      - "127.0.0.1:9090:9090"
     networks:
       - linkkas_dev_net
     mem_limit: 256m
     depends_on:
       - otel-collector
 
+  # Satu-satunya pintu observability lokal (127.0.0.1:3001), wajib login, public dashboard dimatikan
   grafana:
     image: grafana/grafana:11.3.0
     container_name: linkkas-grafana
@@ -151,9 +146,16 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-linkkas_dev_grafana_password}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_AUTO_ASSIGN_ORG: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: ${GRAFANA_DISABLE_LOGIN_FORM:-false}
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_SECURITY_ALLOW_EMBEDDING: "false"
       GF_SECURITY_DISABLE_GRAVATAR: "true"
       GF_SECURITY_COOKIE_SAMESITE: "strict"
+      GF_LOG_FILTERS: "auth:info"
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana_data:/var/lib/grafana

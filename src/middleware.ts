@@ -3,8 +3,29 @@ import { NextResponse, type NextRequest } from "next/server";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const BLOCKED_METHODS = new Set(["TRACE", "TRACK"]);
 
+// Endpoint observability/internal tidak boleh pernah ter-publish ke publik
+const BLOCKED_INTERNAL_PREFIXES = [
+  "/metrics",
+  "/api/metrics",
+  "/api/v1/metrics",
+  "/logs",
+  "/api/logs",
+  "/api/v1/logs",
+  "/debug",
+  "/api/debug",
+  "/internal",
+  "/api/internal",
+];
+
 const MAX_JSON_BODY_BYTES = 1 * 1024 * 1024; // 1 MB
 const MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024; // 6 MB (upload nota <= 5 MB + multipart overhead)
+
+function isBlockedInternalPath(pathname: string): boolean {
+  const normalized = pathname.toLowerCase();
+  return BLOCKED_INTERNAL_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`)
+  );
+}
 
 function getAllowedOrigins(request: NextRequest): Set<string> {
   const allowed = new Set<string>();
@@ -40,6 +61,13 @@ export function middleware(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
+  if (isBlockedInternalPath(pathname)) {
+    return new NextResponse(null, {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   if (pathname.startsWith("/api/")) {
     // 1. Tolak payload berlebihan sebelum masuk route handler
     const contentLengthHeader = request.headers.get("content-length");
@@ -74,5 +102,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|illustrations/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|apple-touch-icon.png|manifest.webmanifest|sw.js|illustrations/|brand/).*)"],
 };

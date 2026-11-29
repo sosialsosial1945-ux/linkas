@@ -26,8 +26,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO linkkas_app;
 
--- Hardening tambahan (jalankan ulang setelah migrasi tabel selesai):
--- Pastikan audit_logs benar-benar append-only (hanya INSERT & SELECT, tidak bisa UPDATE/DELETE).
--- REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_logs FROM linkkas_app;
--- Khusus tabel user_sessions bila perlu hapus sesi expired (atau gunakan kolom revoked_at):
--- GRANT DELETE ON TABLE user_sessions TO linkkas_app;
+-- Pastikan audit_logs benar-benar append-only (hanya SELECT & INSERT, dilarang UPDATE/DELETE/TRUNCATE).
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_logs FROM linkkas_app;
+
+-- Hanya tabel ephemeral (sesi & cache AI) yang boleh DELETE; tabel keuangan tetap anti-delete (BR-07).
+GRANT DELETE ON TABLE user_sessions, ai_insights_cache TO linkkas_app;

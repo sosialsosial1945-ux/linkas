@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: light dark;
+  --kb-inset: 0px;
 
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
     color-scheme: dark;
@@ -48,10 +49,17 @@
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
 }
 
+html {
+  scroll-padding-bottom: calc(96px + var(--kb-inset));
+}
+
 body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  accent-color: var(--accent-primary);
+  padding-bottom: var(--kb-inset);
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -61,10 +69,392 @@ h3,
 h4 {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+/* Fallback for browsers without accent-color (modern-web-guidance: brand-consistent-forms) */
+@supports not (accent-color: #166534) {
+  .lk-radio-tile input[type="radio"] {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    border: 2px solid var(--border-strong);
+    background-color: var(--bg-surface);
+  }
+  .lk-radio-tile input[type="radio"]:checked {
+    border-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 4px var(--accent-primary);
+  }
+}
+
+/* Accessible manual popover toast styling (modern-web-guidance: persistent-toast-notifications) */
+.lk-toast-popover {
+  position: fixed;
+  inset: auto 16px calc(84px + env(safe-area-inset-bottom, 0px)) 16px;
+  margin: 0 auto;
+  width: min(440px, calc(100dvw - 32px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.lk-toast-popover:is(:popover-open, .\:popover-open) {
+  display: block;
+}
+
+/* Responsive Data Table (modern-web-guidance: responsive-table) */
+.lk-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+}
+
+.lk-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+}
+
+.lk-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--bg-elevated);
+}
+
+.lk-table th {
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.lk-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.lk-table tbody tr:last-child td,
+.lk-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.lk-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--bg-surface);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.lk-table tbody tr:hover td,
+.lk-table tbody tr:hover th {
+  background-color: var(--bg-elevated);
+}
+
+@container (width < 640px) {
+  .lk-table-stackable,
+  .lk-table-stackable thead,
+  .lk-table-stackable tbody,
+  .lk-table-stackable tr,
+  .lk-table-stackable th,
+  .lk-table-stackable td {
+    display: block;
+  }
+
+  .lk-table-stackable thead {
+    display: none;
+  }
+
+  .lk-table-stackable tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .lk-table-stackable tbody th {
+    position: static;
+    padding: 0 0 8px 0;
+    border-bottom: 0;
+    background-color: transparent;
+  }
+
+  .lk-table-stackable td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .lk-table-stackable td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-align: left;
+  }
+}
+
+/* Single-row Scrollable Tabs (modern-web-guidance: tabs) */
+.lk-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scroll-snap-type: inline proximity;
+  scrollbar-width: none;
+  gap: 4px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.lk-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.lk-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lk-tab[aria-selected="true"] {
+  color: var(--accent-primary);
+}
+
+.lk-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--accent-primary);
+}
+
+/* Slide-Over Detail Inspector Dialog (ColabSpace style) */
+dialog.lk-slideover {
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  width: min(460px, 100dvw);
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: auto;
+  box-shadow: -18px 0 50px rgba(0, 0, 0, 0.2);
+}
+
+dialog.lk-slideover:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.lk-slideover::backdrop {
+  background: rgba(17, 20, 18, 0.48);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .tabular-rupiah {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+}
+
+/* Form validation after interaction (modern-web-guidance: validate-input-after-interaction) */
+.lk-input {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  padding: 12px 14px;
+  font-size: 15px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.lk-input.lk-input-search {
+  padding-left: 40px;
+}
+
+.lk-input:focus-visible {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 20%, transparent);
+}
+
+.lk-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--status-danger);
+  background-color: var(--status-danger-soft);
+}
+
+.lk-input:is(:user-invalid, .user-invalid-fallback) + .lk-inline-error {
+  display: flex;
+}
+
+/* Primary & Secondary CTA Buttons (docs/04 §4.9: solid #166534, >= 48px) */
+.lk-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background-color: var(--accent-primary);
+  color: var(--accent-primary-text);
+  font-weight: 600;
+  font-size: 15px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.lk-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-primary-hover);
+}
+
+.lk-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lk-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 14px;
+  border: 1.5px solid var(--border-strong);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.lk-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-elevated);
+  border-color: var(--text-secondary);
+}
+
+.lk-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background-color: var(--status-danger);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+/* Strictly non-clickable Status Badge (docs/04 §4.9 #5) */
+.lk-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  pointer-events: none;
+  user-select: none;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+/* Zero-shift single-select Radio Tile (docs/04 §4.9 #3: constant 2px border) */
+.lk-radio-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.lk-radio-tile:has(input[type="radio"]:checked) {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+}
+
+/* Native <dialog> modal scroll containment (modern-web-guidance: dialog) */
+dialog.lk-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  width: min(440px, calc(100dvw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+}
+
+dialog.lk-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.lk-dialog::backdrop {
+  background: rgba(17, 20, 18, 0.56);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }

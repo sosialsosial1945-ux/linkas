@@ -32,18 +32,21 @@
 
 ## 7.3 Security Checklist (Berbasis OWASP Top 10)
 
-- [ ] Otorisasi dicek di server untuk setiap request API (`API-01`–`API-16`); menyembunyikan tombol di UI tidak dianggap proteksi.
-- [ ] Pencegahan IDOR: `STAFF` tidak bisa mengakses data gerai lain dengan mengubah `outletId` atau `transactionId` di URL/body.
-- [ ] Validasi dan sanitasi semua input menggunakan Zod di server.
-- [ ] Seluruh query database menggunakan Drizzle parameterized query (aman dari SQL Injection).
-- [ ] PIN/Password di-hash memakai Argon2id/bcrypt; rate limit & lockout aktif pada `API-01`.
-- [ ] HTTPS wajib di seluruh environment staging & production; cookie `HttpOnly`, `Secure`, `SameSite=Lax`.
-- [ ] Zero secret di repo Git atau kode client (`NEXT_PUBLIC_*`).
-- [ ] Security headers aktif (`CSP`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`) & CORS ketat.
-- [ ] Upload nota dicek MIME type, ekstensi, & batas ukuran (≤ 5 MB), disimpan di private bucket (bukan folder `/public`).
-- [ ] Pemindaian dependensi rutin (`npm audit` / Dependabot).
-- [ ] Pesan error 5xx tidak pernah membocorkan stack trace, query SQL, atau struktur internal ke user (`CP-020`).
-- [ ] Audit log aktif untuk seluruh aksi sensitif (`siapa`, `apa`, `kapan`, `old_value`, `new_value`).
+- [x] Otorisasi dicek di server untuk setiap request API (`API-01`–`API-16`); menyembunyikan tombol di UI tidak dianggap proteksi (terverifikasi `AuthUser`/`OwnerUser` Rust + live OWASP audit 7/7).
+- [x] Pencegahan IDOR: `STAFF` tidak bisa mengakses data gerai lain dengan mengubah `outletId` atau `transactionId` di URL/body (`TC-016` lolos live).
+- [x] Validasi dan sanitasi semua input menggunakan validator ketat di server (Rust typed DTO + domain validators + Zod).
+- [x] Seluruh query database menggunakan parameterized query SQLx/Drizzle (aman dari SQL Injection).
+- [x] PIN/Password di-hash memakai Argon2id/scrypt; rate limit 10 req/15 menit/IP & lockout 5× gagal aktif pada `API-01`.
+- [x] HTTPS otomatis di Caddy produksi (`TLS 1.2+`); cookie `HttpOnly`, `Secure` (prod), `SameSite=Lax`.
+- [x] Zero secret di repo Git atau kode client (`NEXT_PUBLIC_*` bersih; CI gate memblokir `.env`).
+- [x] Security headers aktif (`CSP`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`) & CSRF Origin guard ketat (`403 FORBIDDEN_ORIGIN`).
+- [ ] Upload nota dicek MIME type, ekstensi, & batas ukuran (≤ 5 MB), disimpan di private bucket (menunggu aktivasi Cloudflare R2).
+- [x] Pemindaian dependensi rutin (`npm audit --omit=dev --audit-level=high` = **0 kerentanan** + CI GitHub Actions).
+- [x] Pesan error 5xx tidak pernah membocorkan stack trace, query SQL, atau struktur internal ke user (`CP-020`).
+- [x] Audit log aktif untuk seluruh aksi sensitif (`siapa`, `apa`, `kapan`, `old_value`, `new_value`) dan tampil di `SCR-10`.
+- [x] Observability terkunci (`docs/09` bagian 6): konfigurasi Grafana menonaktifkan anonymous access, public dashboard, dan embedding (`docker-compose.yml`).
+- [x] Metrik & log internal tidak publik: Prometheus, Loki, dan Jaeger hanya di jaringan internal; endpoint `/metrics*`, `/logs*`, `/debug*`, `/internal*` diblokir `404` di Next.js middleware & Caddy; metrik bebas PII/secret.
+- [x] Log terstruktur masking data sensitif (nomor WA/HP, PIN, OTP, token, payload QRIS EMV, kredensial) — lolos unit test Rust & Node + OTel Collector `attributes/drop_pii`.
 
 ---
 
@@ -171,7 +174,7 @@
 
 ### Menjalankan backup (`infra/scripts/backup-db.sh`)
 
-Prasyarat di server: `pg_dump` (versi mayor >= database), `openssl`, dan `aws` CLI.
+Prasyarat di server: `pg_dump` versi mayor >= database (untuk Neon PostgreSQL 18 wajib `postgresql-client-18` / `postgresql@18`; skrip otomatis mendeteksi path v18 dan menyetel `PGSSLROOTCERT=system` untuk `sslmode=verify-full`), `openssl`, dan `aws` CLI (mode `BACKUP_MODE=r2`; tersedia juga `BACKUP_MODE=local` untuk arsip terenkripsi lokal).
 
 Pasang cron 01:00 WIB dengan file env `chmod 600` (jangan menaruh secret di crontab):
 

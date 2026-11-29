@@ -1,5 +1,6 @@
-# Dependencies
+# Dependencies & Rust build artifacts
 node_modules/
+backend/target/
 .pnp
 .pnp.js
 
@@ -11,10 +12,12 @@ build/
 dist/
 coverage/
 
-# Environment secrets (WAJIB diabaikan)
+# Environment secrets (WAJIB diabaikan; hanya template *.example yang boleh masuk Git)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.prod.example
+infra/prod/.env.prod
 
 # Logs & OS
 *.log

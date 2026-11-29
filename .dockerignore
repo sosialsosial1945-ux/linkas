@@ -1,0 +1,20 @@
+# Secrets & environment files (never copy into Docker image)
+.env
+.env.*
+infra/prod/.env.prod
+
+# Build artifacts & local caches
+node_modules/
+.next/
+backend/target/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+
+# VCS & heavy design source files not served at runtime
+.git/
+.gitignore
+.claude/
+docs/

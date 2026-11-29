@@ -1,5 +1,5 @@
 # Bagian 1 — Product Requirements Document (PRD)
-## LinkKas — Aplikasi Pencatatan Transaksi & Keuntungan Multi-Gerai BRILink
+## LinKas — Aplikasi Pencatatan Transaksi & Keuntungan Multi-Gerai BRILink
 
 > **Single Source of Truth**: Dokumen ini menjawab *kenapa* aplikasi dibuat, *untuk siapa*, *apa saja batasannya*, dan *kapan dianggap berhasil*. Aturan rumus merujuk ke [02-business-rules.md](file:///Users/jimivisgun/Documents/BRILink/docs/02-business-rules.md), hak akses ke [03-roles-permissions.md](file:///Users/jimivisgun/Documents/BRILink/docs/03-roles-permissions.md), layar ke [04-ux-ui-design-spec.md](file:///Users/jimivisgun/Documents/BRILink/docs/04-ux-ui-design-spec.md), dan teknis ke [05-system-design-build-spec.md](file:///Users/jimivisgun/Documents/BRILink/docs/05-system-design-build-spec.md).
 

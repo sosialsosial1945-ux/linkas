@@ -2,7 +2,7 @@
 # - HTTPS otomatis Let's Encrypt (TLS 1.2+)
 # - Menyembunyikan header Server
 # - Membatasi ukuran body request (6 MB untuk foto nota <= 5 MB + overhead)
-# - Mengirim X-Forwarded-For bersih untuk rate limiter (TRUST_PROXY=true)
+# - Mengirim X-Real-IP & X-Forwarded-For bersih untuk rate limiter (TRUST_PROXY=true)
 {$APP_DOMAIN} {
 	encode zstd gzip
 
@@ -22,9 +22,31 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 	}
 
-	reverse_proxy app:3000 {
-		header_up X-Real-IP {remote_host}
-		header_up X-Forwarded-Proto {scheme}
-		header_up X-Forwarded-Host {host}
+	# Blokir total endpoint metrik, log internal, debug, dan dotfile di edge reverse proxy
+	@blocked_internal {
+		path /metrics /metrics/* /api/metrics /api/metrics/* /api/v1/metrics /api/v1/metrics/*
+		path /logs /logs/* /api/logs /api/logs/* /api/v1/logs /api/v1/logs/*
+		path /debug /debug/* /api/debug /api/debug/* /internal /internal/* /api/internal /api/internal/*
+		path /prometheus* /loki* /jaeger* /grafana*
+		path /.env* /.git* /*.log
+	}
+	respond @blocked_internal 404
+
+	# Teruskan seluruh /api/v1/* ke backend Rust Axum (`linkkas-api:8080`)
+	handle /api/v1/* {
+		reverse_proxy api:8080 {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	# Sisanya diteruskan ke Next.js UI (`linkkas-app:3000`)
+	handle {
+		reverse_proxy app:3000 {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+		}
 	}
 }

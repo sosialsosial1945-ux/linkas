@@ -197,7 +197,7 @@ Seluruh teks antarmuka LinkKas wajib mematuhi panduan ini agar suara produk kons
 | Aspek | Wajib (`Do`) | Dilarang (`Don't`) |
 | :--- | :--- | :--- |
 | **Kata ganti pengguna** | **`Anda`** (huruf `A` selalu kapital di mana pun posisinya) | `kamu`, `Ibu`, `Bapak`, `Saudara` |
-| **Kata ganti aplikasi** | **`kami`** (atau **`LinkKas`** saat menyebut nama aplikasi secara khusus) | `linkkas`, `LINKKAS`, `Linkkas`, `aplikasi kita` |
+| **Kata ganti aplikasi** | **`kami`** (atau **`LinKas`** saat menyebut nama aplikasi secara khusus) | `linkas`, `LINKAS`, `Linkas`, `LinkKas`, `aplikasi kita` |
 | **Negasi** | **`tidak`** | `gak`, `nggak`, `ga` |
 | **Partikel / kata seru** | Boleh terbatas: `Asyik`, `Aduh` *(khusus error sistem berulang, bukan salah user)*, `Hore`, `lho`, `Wah`, `ya`, `Yah`, `Yuk`. Selalu diberi koma (`Cek lagi, ya.`) | `deh`, `sih`, `dong`, `hmmm`, `kan`, `nih`, `waduh`, `wadaw` |
 | **Emoji** | **Tidak ada emoji di seluruh UI copy produk** | Emoji di toast, alert, dialog, label, atau tombol |

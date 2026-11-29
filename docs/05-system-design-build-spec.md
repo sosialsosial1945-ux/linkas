@@ -349,7 +349,15 @@ erDiagram
 ### ADR-004: Tanpa Modal Awal / Saldo Multi-Bank di v1 (Clean Transaction Ledger)
 - **Tanggal**: 28 Nov 2026 | **Status**: Diterima
 - **Konteks**: Buku manual 15+ rekening terlalu kompleks untuk diadopsi sekaligus; Owner ingin fokus dulu ke catatan transaksi & keuntungan bersih.
-- **Keputusan**: Skema v1 berfokus pada `transactions`, `void_requests`, dan `expenses`, namun tetap menyertakan kolom `channel` dan `payment_method` agar mudah diperluas ke tabel `wallets` & `shifts` di v2 tanpa merombak tabel lama.
+- **Keputusan**: Skema v1 berfokus pada `transactions`, `void_requests`, `expenses`, dan `receivables` (`BR-17`), namun tetap menyertakan kolom `channel`, `payment_method`, dan `products.cash_flow_direction` (`BR-18`) agar pemisahan uang fisik laci vs non-tunai otomatis langsung jalan dan mudah diperluas ke tabel `wallets` & `shifts` di v2 tanpa merombak tabel lama.
+
+### ADR-005: Hybrid Next.js 15 Frontend + Rust Axum 0.8 High-Concurrency API Backend
+- **Tanggal**: 28 Nov 2026 | **Status**: Diterima *(Permintaan Owner — Performa & Concurrency)*
+- **Konteks**: Saat 6–20 gerai beroperasi bersamaan di jam puncak + Owner membuka laporan/ekspor/AI Insights bersamaan, Owner menginginkan backend super cepat, hemat memori, dan tanpa lag/loading lama.
+- **Pilihan**: (A) Tetap Next.js API Routes (Node.js single-thread), (B) **Next.js 15 Frontend (PWA/SSR UI) + Rust (Axum 0.8 + Tokio + SQLx 0.8) API Backend** di `/api/v1/*` dalam 1 monorepo & 1 VPS di belakang Caddy.
+- **Keputusan**: **B (Hybrid Next.js Frontend + Rust Axum API Backend)**.
+- **Alasan**: Native Rust binary (latensi p95 < 5 ms, RAM ~15–30 MB, zero GC pause, compile-time type safety untuk `i64` Rupiah & state machine) menangani seluruh logika bisnis (`BR-01`–`BR-18`), Auth Argon2id non-blocking, PostgreSQL SQLx connection pool, dan observability OTLP. Next.js fokus penuh pada UI/UX PWA mobile-first dan me-rewrite `/api/v1/*` ke `http://127.0.0.1:8080`.
+- **Konsekuensi**: CI menjalankan 2 job (`frontend-nextjs` & `rust-backend`), dan deployment single-VPS tetap sederhana (`Caddy → Next.js :3000 & linkkas-api :8080`).
 
 ---
 
@@ -403,6 +411,11 @@ erDiagram
 | `STORAGE_ENDPOINT` / `BUCKET` | Local/Dev bucket | Staging bucket | Prod private bucket | Sebagian | Hosting Env |
 | `STORAGE_ACCESS_KEY` / `SECRET` | Dev key | Staging key | Prod key | **Ya** | Hosting Secret Manager |
 | `GEMINI_API_KEY` | Opsional (fallback) | Staging key | Prod key | **Ya** | Hosting Secret Manager |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://127.0.0.1:4318` | Grafana Cloud OTLP | Grafana Cloud OTLP | Tidak | Hosting Env |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Kosong | Basic token OTLP | Basic token OTLP | **Ya** | Hosting Secret Manager |
+| `SENTRY_DSN` | Opsional | Staging DSN | Prod DSN | Sebagian | Hosting Env / Secret Manager |
+| `GRAFANA_ADMIN_PASSWORD` | Dev random lokal | Break-glass kuat | Break-glass kuat | **Ya** | Secret Manager (bukan di repo) |
+| `BACKUP_ENCRYPTION_PASSPHRASE` | — | Staging key | Prod 32-byte+ | **Ya** | Hosting Secret Manager |
 | `NEXT_PUBLIC_APP_NAME` | `LinkKas Dev` | `LinkKas Staging` | `LinkKas` | Tidak | Env |
 
 > **Aturan Keras**: Tidak ada secret di repo Git atau di variabel `NEXT_PUBLIC_*`. Akses akun production dipegang oleh **Owner (`@Jemmi`)** dan lead developer (role terbatas saat proyek berjalan).

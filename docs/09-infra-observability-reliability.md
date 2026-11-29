@@ -21,11 +21,11 @@ Semua angka di atas **perkiraan**: volume transaksi per gerai belum diukur (liha
 
 ### 1.2 Keputusan hosting per tahap
 
-| Tahap | App (Next.js) | Database | Cache / rate limit | Observability | Biaya |
+| Tahap | App (Next.js UI + Rust API) | Database | Cache / rate limit | Observability | Biaya |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Dev lokal** | `npm run dev` | Postgres di `docker compose` | Redis di `docker compose` | Collector + Prometheus + Grafana + Jaeger v2 + Loki di `docker compose` | Rp 0 |
-| **Pilot (1–2 gerai, 2–4 minggu)** | 1 server Node (VPS kecil atau Oracle Cloud Always Free) | **Neon Free** (`ap-southeast-1`) + backup harian sendiri | Redis di server yang sama | **Grafana Cloud Free** + **Sentry Developer** | Rp 0 sampai ~Rp 100rb/bln |
-| **Produksi (6 → belasan gerai)** | 1 VPS Jakarta/Singapura (min. 2 vCPU, 4 GB RAM), Next.js `output: standalone` di belakang Caddy (HTTPS otomatis) | **Postgres 18 di VPS yang sama** *atau* Neon berbayar | Redis di VPS | Grafana Cloud Free + Sentry Developer (VPS cuma jalanin collector) | ~Rp 100–150rb/bln VPS + R2 gratis |
+| **Dev lokal** | `npm run dev` (`:3000`) + `cd backend && cargo run` (`:8080`) | Postgres di `docker compose` atau Neon Dev | Redis di `docker compose` atau Upstash | Collector + Prometheus + Grafana + Jaeger v2 + Loki di `docker compose` | Rp 0 |
+| **Pilot (1–2 gerai, 2–4 minggu)** | 1 VPS kecil (Next.js standalone `:3000` + binary Rust `linkkas-api` `:8080` di belakang Caddy) | **Neon Free** (`ap-southeast-1`) + backup harian sendiri | Upstash Free / Redis di VPS | **Grafana Cloud Free** + **Sentry Developer** | Rp 0 sampai ~Rp 100rb/bln |
+| **Produksi (6 → belasan gerai)** | 1 VPS Jakarta/Singapura (min. 2 vCPU, 4 GB RAM), Next.js `output: standalone` + Rust binary `linkkas-api` di belakang Caddy (HTTPS otomatis) | **Postgres 18 di VPS yang sama** *atau* Neon berbayar | Redis di VPS | Grafana Cloud Free + Sentry Developer (VPS cuma jalanin collector) | ~Rp 100–150rb/bln VPS + R2 gratis |
 
 **Kenapa bukan Vercel Hobby:** Vercel membatasi paket Hobby untuk pemakaian personal non-komersial, sedangkan ini aplikasi bisnis klien. Selain itu, di serverless state di memori (circuit breaker, fallback rate limit) hilang tiap invocation, jadi desain reliability di bagian 4 tidak jalan sebagaimana mestinya.
 
@@ -118,7 +118,65 @@ Mengikuti OTel semantic conventions; metrik HTTP otomatis bernama `http_server_r
 - `linkkas_rate_limit_blocked_total{route}`
 - `linkkas_backup_last_success_timestamp_seconds`
 
-`outlet_code` aman sebagai label karena jumlahnya kecil (≤ 20). **Jangan** jadikan `user_id`, `transaction_id`, atau nominal sebagai label metrik: itu meledakkan jumlah series dan melewati batas 10k Grafana Cloud Free.
+`outlet_code` aman sebagai label karena jumlahnya kecil (≤ 20). **Jangan** jadikan `user_id`, `admin_id`, `owner_id`, `process.owner`, IP private/server/client, `transaction_id`, atau nominal sebagai label metrik: selain melanggar privasi/keamanan, itu juga meledakkan jumlah series dan melewati batas 10k Grafana Cloud Free.
+
+---
+
+## 6. Keamanan Observability (Wajib)
+
+Aturan keamanan ini berlaku untuk seluruh environment LinkKas (dev lokal `docker-compose.yml` maupun produksi VPS + Grafana Cloud Free).
+
+### 6.1 Akses Grafana (SSO, MFA & Pembatasan Grup)
+
+- **Grafana Cloud (Produksi):** Login menggunakan akun SSO Grafana Cloud (Google/GitHub/OIDC) dengan **MFA/2FA (TOTP) WAJIB aktif** untuk seluruh akun (Owner & admin teknis). Nonaktifkan self-signup; hanya anggota yang diundang secara eksplisit ke grup/tim `linkkas-tech` yang boleh masuk.
+- **Grafana Self-Hosted / OIDC:** Jika memakai Grafana self-hosted, wajib aktifkan OIDC (`auth.generic_oauth`), petakan role/grup secara ketat (`GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT=true`, `GF_USERS_AUTO_ASSIGN_ORG=false`), dan setelah SSO aktif matikan form login standar (`GF_AUTH_DISABLE_LOGIN_FORM=true`).
+- **Akun Admin Darurat (Break-Glass):** Sisakan maksimal 1 akun admin darurat dengan password acak kuat (≥ 24 karakter) yang **hanya disimpan di secret manager**, tidak pernah di repo atau file config ter-commit.
+
+### 6.2 Metrik Tidak Boleh Publik
+
+- **Grafana terkunci:** Matikan anonymous access (`GF_AUTH_ANONYMOUS_ENABLED=false`), public dashboards (`GF_PUBLIC_DASHBOARDS_ENABLED=false`), external snapshots (`GF_SNAPSHOTS_EXTERNAL_ENABLED=false`), dan iframe embedding (`GF_SECURITY_ALLOW_EMBEDDING=false`). Jangan pernah membagikan link dashboard publik/embed tanpa login.
+- **Prometheus & endpoint metrik internal-only:**
+  - Container `prometheus` dan `jaeger` tidak mem-publish port ke host/internet (`docker-compose.yml` & `infra/prod/docker-compose.prod.yml`); akses hanya dari jaringan internal Docker oleh Grafana.
+  - Aplikasi LinkKas tidak mengekspose `/metrics` atau `/api/metrics`. Semua jalur `/metrics*`, `/api/metrics*`, `/api/v1/metrics*`, `/logs*`, `/debug*`, dan `/internal*` diblokir `404` oleh `src/middleware.ts` dan `infra/prod/Caddyfile`.
+- **Sanitasi metrik 3 lapis:** `sanitizeMetricAttributes()` (`src/lib/observability/pii.ts`), `METRIC_ATTRIBUTE_DENY_LIST` + `autoDetectResources: false` (`src/lib/observability/otel.ts`), serta `attributes/drop_pii` (`infra/otel/otel-collector-config.yaml`) memblokir password, PIN, `admin_id`, `owner_id`, `user_id`, `process.owner`, `db.user`, dan semua IP private/server/client.
+
+### 6.3 Log Internal Dikunci, Sanitasi PII & Retensi Otomatis
+
+- **Loki & log file internal-only:** Loki tidak mem-publish port `3100` ke host/internet; akses baca hanya melalui Grafana yang sudah login. Di VPS produksi, direktori `/var/log/linkkas` dikunci `chmod 700` / file `600` milik `root:root` (`infra/prod/vps-harden.sh`).
+- **Pembatasan role pembaca log:** Di Grafana, hanya role/tim teknis khusus (`Admin` / tim `linkkas-tech` dengan izin datasource Logs/Loki) yang boleh membaca log; user Viewer bisnis hanya melihat dashboard ringkasan, bukan raw logs.
+- **Masking data sensitif wajib:** Nomor WA/HP (`08...`, `+628...`), PIN, OTP, token/Bearer, payload QRIS EMV (`000201...`), NIK, nomor rekening/kartu, dan kredensial DB/Redis **wajib di-redact** oleh `src/lib/observability/pii.ts`, `logger.ts`, dan `otel-collector-config.yaml`. Field `user_id` dan `outlet_id` diperbolehkan pada log terstruktur untuk audit.
+- **Audit akses Grafana & log:** Aktifkan log autentikasi (`GF_LOG_FILTERS=auth:info`) pada Grafana self-hosted, dan audit log login/query/akses di Grafana Cloud (`Administration → Usage & audit` / log event auth) agar selalu tercatat siapa yang login ke Grafana dan siapa yang membuka log.
+- **Retensi otomatis:**
+  - Grafana Cloud Free & Loki dev lokal: **14 hari (`336h`)** dihapus otomatis oleh compactor (`infra/loki/loki-config.yaml`).
+  - Log VPS (`/var/log/linkkas/*.log`) & Loki self-hosted produksi: **90 hari** (`rotate 90` di `/etc/logrotate.d/linkkas` via `infra/prod/vps-harden.sh`; `retention_period: 2160h` pada Loki self-hosted) lalu terhapus otomatis.
+
+### 6.4 Aturan Secret
+
+- Password Grafana/DB/Redis, token OTLP (`OTEL_EXPORTER_OTLP_HEADERS`), `SENTRY_DSN`, `SESSION_SECRET`, dan `BACKUP_ENCRYPTION_PASSPHRASE` **dilarang keras** berada di kode, repo Git, atau file config ter-commit.
+- Semua rahasia hanya masuk lewat environment variable runtime / secret manager (`.env.local` / `.env.prod` dengan `chmod 600`, di-ignore oleh `.gitignore`).
+
+### 6.5 Checklist Verifikasi Keamanan Observability (Semua Wajib GAGAL)
+
+Jalankan 3 pengujian berikut setelah setup/deploy. **Ketiganya harus GAGAL (ditolak):**
+
+1. **Akses Grafana tanpa login (anonymous / incognito):**
+   - Buka Grafana di browser Incognito atau jalankan:
+     ```bash
+     curl -i http://127.0.0.1:3001/api/datasources
+     ```
+   - **Hasil wajib:** HTTP `401 Unauthorized` (atau redirect `302` ke halaman login); tidak ada dashboard, metrik, atau log yang tampil.
+2. **Akses Prometheus / Loki / endpoint `/metrics` & `/logs` dari luar jaringan internal:**
+   - Dari host/internet jalankan:
+     ```bash
+     curl -m 3 http://<HOST_ATAU_IP>:9090/api/v1/targets
+     curl -m 3 http://<HOST_ATAU_IP>:3100/ready
+     curl -i https://<DOMAIN_LINKKAS>/metrics
+     curl -i https://<DOMAIN_LINKKAS>/api/logs
+     ```
+   - **Hasil wajib:** Port `9090` (Prometheus) dan `3100` (Loki) **Connection Refused / Timeout** (tidak ter-publish); endpoint `/metrics` dan `/api/logs` mengembalikan **HTTP `404`**.
+3. **Login Grafana dengan akun di luar grup `linkkas-tech` (atau tanpa MFA):**
+   - Coba login memakai akun di luar daftar undangan/grup `linkkas-tech` (atau akun OIDC tanpa mapping role yang diizinkan).
+   - **Hasil wajib:** **Ditolak (`Access Denied` / `403` / login gagal)** karena `GF_USERS_ALLOW_SIGN_UP=false`, `GF_USERS_AUTO_ASSIGN_ORG=false`, dan `GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT=true`.
 
 ---
 

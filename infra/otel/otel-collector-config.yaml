@@ -27,11 +27,69 @@ processors:
         action: delete
       - key: user.password
         action: delete
+      - key: user.code
+        action: delete
+      - key: admin.id
+        action: delete
+      - key: admin_id
+        action: delete
+      - key: owner.id
+        action: delete
+      - key: owner_id
+        action: delete
+      - key: process.owner
+        action: delete
+      - key: process.command_args
+        action: delete
+      - key: server.address
+        action: delete
+      - key: client.address
+        action: delete
+      - key: network.peer.address
+        action: delete
+      - key: network.local.address
+        action: delete
+      - key: net.peer.ip
+        action: delete
+      - key: net.host.ip
+        action: delete
+      - key: host.ip
+        action: delete
       - key: customer.account_number
         action: delete
       - key: customer.card_number
         action: delete
       - key: customer.nik
+        action: delete
+      - key: customer.phone
+        action: delete
+      - key: customer.wa
+        action: delete
+      - key: wa
+        action: delete
+      - key: no_wa
+        action: delete
+      - key: whatsapp
+        action: delete
+      - key: no_hp
+        action: delete
+      - key: phone
+        action: delete
+      - key: phone_number
+        action: delete
+      - key: otp
+        action: delete
+      - key: otp_code
+        action: delete
+      - key: verification_code
+        action: delete
+      - key: qris_payload
+        action: delete
+      - key: qris_raw
+        action: delete
+      - key: qr_string
+        action: delete
+      - key: emv_payload
         action: delete
       - key: db.user
         action: delete

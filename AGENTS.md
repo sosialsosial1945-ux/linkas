@@ -1,4 +1,4 @@
-# Proyek: LinkKas — Multi-Gerai BRILink Transaction & Profit Tracker
+# Proyek: LinKas — Multi-Gerai BRILink Transaction & Profit Tracker
 
 ## Ringkasan
 Aplikasi web mobile-first (PWA) untuk mencatat transaksi harian, pengeluaran operasional, pembatalan berbasis approval Owner, laporan keuntungan bersih, dan AI Business Insights bagi 1 Owner dan 6 gerai BRILink (target belasan; desain harus aman sampai 20 gerai), 1 pegawai per gerai, (campuran EDC Fisik & BRILink Mobile). v1 fokus pada pencatatan transaksi & keuntungan bersih tanpa modul modal awal/saldo multi-bank.
@@ -17,16 +17,13 @@ Aplikasi web mobile-first (PWA) untuk mencatat transaksi harian, pengeluaran ope
 - `docs/10-task-list-checklist.md` — Task List (`T-001`–`18`) & Checklist Kesiapan
 
 ## Stack & Perintah
-- **Stack**: Next.js 15 (App Router), React 19, TypeScript 5, Tailwind CSS v4, shadcn/ui, PostgreSQL 18, Redis 7 (cache & rate limit + in-memory fallback), Drizzle ORM, Zod, Vitest, Playwright, Gemini API (`gemini-2.5-flash` + fallback deterministik).
-- **Observability & Reliability**: OpenTelemetry SDK + OTel Collector, Pino structured JSON logs (`traceId`/`spanId`), Prometheus metrics, Loki logs, Grafana dashboards, Jaeger v2 tracing, Sentry error tracking (metrik lewat OTLP ke collector, bukan endpoint /api/metrics), serta modul `src/lib/reliability/` (Retry, Circuit Breaker, Cache, Rate Limit).
-- **Perintah** *(setelah `T-001` selesai)*:
+- **Frontend (`src/`)**: Next.js 15 (App Router), React 19, TypeScript 5, Tailwind CSS v4, Vitest, Playwright — me-rewrite `/api/v1/*` ke Backend Rust (`http://127.0.0.1:8080`).
+- **Backend API (`backend/`)**: **Rust (Edition 2024) + Axum 0.8 + Tokio + SQLx 0.8 (PostgreSQL 16/18)** + Redis 7 (`ioredis`/`redis-rs` + LRU fallback) + Argon2id + Gemini API (`gemini-2.5-flash` + fallback deterministik).
+- **Observability & Reliability**: OpenTelemetry SDK + OTel Collector, JSON structured logs (`tracing` Rust & Pino frontend), Prometheus metrics, Loki logs, Grafana dashboards, Jaeger v2 tracing, Sentry error tracking, serta modul reliability (`backend/src/reliability/` & `src/lib/reliability/`).
+- **Perintah**:
   - Infra Lokal (DB + Redis + OTel + Prometheus + Grafana + Jaeger v2 + Loki): `docker compose up -d`
-  - Install: `npm install`
-  - Dev: `npm run dev`
-  - DB Migrate & Seed: `npm run db:migrate && npm run db:seed`
-  - Lint & Typecheck: `npm run lint && npm run typecheck`
-  - Unit & Integration Test: `npm run test`
-  - E2E Test: `npm run test:e2e`
+  - Frontend Dev & Cek: `npm run dev` | `npm run lint && npm run typecheck && npm run test && npm run build`
+  - Rust Backend Dev & Cek: `cd backend && cargo run` | `cd backend && cargo fmt --check && cargo clippy -- -D warnings && cargo test`
 
 ## Konvensi
 - Struktur folder: `src/app/` (halaman & API), `src/lib/domain/` (logika bisnis murni `BR-xx`), `src/lib/db/` (Drizzle schema & queries), `src/lib/auth/` (session & RBAC), `src/lib/ai/` (analytics & Gemini), `src/lib/observability/` (OTel, Pino logger, Prometheus metrics, domain tracers), `src/lib/reliability/` (retry, circuit breaker, cache, rate limit), `src/components/` (UI), `infra/` (config OTel/Prometheus/Grafana).

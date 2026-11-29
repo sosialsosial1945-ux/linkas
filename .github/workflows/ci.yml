@@ -21,7 +21,7 @@ jobs:
 
       - name: Block committed .env secrets
         run: |
-          if git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -vE '(^|/)\.env\.example$'; then
+          if git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -vE '\.example$'; then
             echo "ERROR: File .env dengan kredensial terdeteksi di Git!"
             exit 1
           fi
@@ -70,3 +70,27 @@ jobs:
         env:
           DATABASE_URL: "postgresql://linkkas:ci@127.0.0.1:5432/linkkas"
           SESSION_SECRET: "ci-placeholder-secret-at-least-32-characters-long"
+
+  rust-backend:
+    name: Rust API Check, Clippy & Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy lint
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Unit tests (BR-01..18, Observability & Reliability)
+        run: cargo test
