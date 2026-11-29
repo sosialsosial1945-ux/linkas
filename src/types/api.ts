@@ -346,6 +346,27 @@ export interface DailyTrendRow {
   netProfit: number;
 }
 
+/** Rincian per bank / e-wallet / biller / operator (kartu "Rincian Bank & E-Wallet"). */
+export interface ProviderReportRow {
+  productId: string;
+  productCode: string;
+  productName: string;
+  providerGroup: ProviderGroup;
+  provider: string;
+  count: number;
+  totalAmount: number;
+  grossProfit: number;
+}
+
+/** Tren per jam WIB untuk rentang "Hari Ini". */
+export interface HourlyTrendRow {
+  hour: number;
+  txCount: number;
+  grossProfit: number;
+  expense: number;
+  netProfit: number;
+}
+
 export interface DashboardReportResponse {
   startDate: string;
   endDate: string;
@@ -354,7 +375,9 @@ export interface DashboardReportResponse {
   byOutlet: OutletReportRow[];
   byPaymentMethod: PaymentMethodReportRow[];
   byProduct: ProductReportRow[];
+  byProvider: ProviderReportRow[];
   dailyTrend: DailyTrendRow[];
+  hourlyTrend: HourlyTrendRow[];
 }
 
 export interface AiInsightsResponse {

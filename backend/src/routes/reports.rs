@@ -97,6 +97,31 @@ pub struct DailyTrendRow {
     pub net_profit: i64,
 }
 
+/// Rincian per bank / e-wallet / biller / operator (kartu "Rincian Bank & E-Wallet").
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderReportRow {
+    pub product_id: Uuid,
+    pub product_code: String,
+    pub product_name: String,
+    pub provider_group: String,
+    pub provider: String,
+    pub count: i64,
+    pub total_amount: i64,
+    pub gross_profit: i64,
+}
+
+/// Tren per jam WIB (untuk rentang "Hari Ini").
+#[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct HourlyTrendRow {
+    pub hour: i32,
+    pub tx_count: i64,
+    pub gross_profit: i64,
+    pub expense: i64,
+    pub net_profit: i64,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardReportResponse {
@@ -107,7 +132,9 @@ pub struct DashboardReportResponse {
     pub by_outlet: Vec<OutletReportRow>,
     pub by_payment_method: Vec<PaymentMethodReportRow>,
     pub by_product: Vec<ProductReportRow>,
+    pub by_provider: Vec<ProviderReportRow>,
     pub daily_trend: Vec<DailyTrendRow>,
+    pub hourly_trend: Vec<HourlyTrendRow>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -147,8 +174,9 @@ pub async fn owner_dashboard_handler(
     let end_date = q.end_date.unwrap_or(today);
     validate_date_range(start_date, end_date, Some(366)).map_err(|_| AppError::InvalidDateRange)?;
 
+    // v2: menambah by_provider & hourly_trend (29 Nov 2026)
     let cache_key = format!(
-        "dashboard:{start_date}:{end_date}:{}",
+        "dashboard:v2:{start_date}:{end_date}:{}",
         q.outlet_id
             .map(|id| id.to_string())
             .unwrap_or_else(|| "ALL".to_string())
@@ -373,6 +401,68 @@ pub async fn owner_dashboard_handler(
     .bind(q.outlet_id)
     .fetch_all(pool);
 
+    let by_provider_fut = sqlx::query_as::<_, ProviderReportRow>(
+        "SELECT p.id AS product_id,
+                p.code AS product_code,
+                p.name AS product_name,
+                p.provider_group,
+                COALESCE(t.provider, '') AS provider,
+                COUNT(*)::bigint AS count,
+                COALESCE(SUM(t.total_amount), 0)::bigint AS total_amount,
+                COALESCE(SUM(t.net_profit), 0)::bigint AS gross_profit
+         FROM transactions t
+         INNER JOIN products p ON p.id = t.product_id
+         WHERE t.status = 'POSTED'
+           AND t.business_date >= $1
+           AND t.business_date <= $2
+           AND ($3::uuid IS NULL OR t.outlet_id = $3)
+         GROUP BY p.id, p.code, p.name, p.provider_group, COALESCE(t.provider, '')
+         ORDER BY gross_profit DESC, count DESC
+         LIMIT 20",
+    )
+    .bind(start_date)
+    .bind(end_date)
+    .bind(q.outlet_id)
+    .fetch_all(pool);
+
+    let hourly_trend_fut = sqlx::query_as::<_, HourlyTrendRow>(
+        "WITH tx_h AS (
+            SELECT EXTRACT(HOUR FROM (created_at AT TIME ZONE 'Asia/Jakarta'))::int AS hr,
+                   COUNT(*)::bigint AS tx_count,
+                   COALESCE(SUM(net_profit), 0)::bigint AS gross_profit
+            FROM transactions
+            WHERE status = 'POSTED'
+              AND business_date >= $1
+              AND business_date <= $2
+              AND ($3::uuid IS NULL OR outlet_id = $3)
+            GROUP BY 1
+        ),
+        exp_h AS (
+            SELECT EXTRACT(HOUR FROM (created_at AT TIME ZONE 'Asia/Jakarta'))::int AS hr,
+                   COALESCE(SUM(amount), 0)::bigint AS expense
+            FROM expenses
+            WHERE status = 'ACTIVE'
+              AND business_date >= $1
+              AND business_date <= $2
+              AND (($3::uuid IS NULL) OR outlet_id = $3)
+            GROUP BY 1
+        ),
+        hrs AS (SELECT hr FROM tx_h UNION SELECT hr FROM exp_h)
+        SELECT h.hr AS hour,
+               COALESCE(t.tx_count, 0)::bigint AS tx_count,
+               COALESCE(t.gross_profit, 0)::bigint AS gross_profit,
+               COALESCE(e.expense, 0)::bigint AS expense,
+               (COALESCE(t.gross_profit, 0) - COALESCE(e.expense, 0))::bigint AS net_profit
+        FROM hrs h
+        LEFT JOIN tx_h t ON t.hr = h.hr
+        LEFT JOIN exp_h e ON e.hr = h.hr
+        ORDER BY h.hr ASC",
+    )
+    .bind(start_date)
+    .bind(end_date)
+    .bind(q.outlet_id)
+    .fetch_all(pool);
+
     let (
         tx_kpi,
         exp_kpi,
@@ -382,6 +472,8 @@ pub async fn owner_dashboard_handler(
         by_payment_method,
         by_product,
         daily_trend,
+        by_provider,
+        hourly_trend,
     ) = tokio::try_join!(
         tx_kpi_fut,
         exp_kpi_fut,
@@ -391,6 +483,8 @@ pub async fn owner_dashboard_handler(
         by_payment_method_fut,
         by_product_fut,
         daily_trend_fut,
+        by_provider_fut,
+        hourly_trend_fut,
     )?;
 
     let total_expense = exp_kpi.outlet_expense + exp_kpi.central_expense;
@@ -424,7 +518,9 @@ pub async fn owner_dashboard_handler(
         by_outlet,
         by_payment_method,
         by_product,
+        by_provider,
         daily_trend,
+        hourly_trend,
     };
 
     if let Ok(serialized) = serde_json::to_string(&response) {

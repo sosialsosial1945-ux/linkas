@@ -83,6 +83,8 @@ pub struct ListTransactionsQuery {
     pub start_date: Option<NaiveDate>,
     pub end_date: Option<NaiveDate>,
     pub search: Option<String>,
+    /// Filter bank / e-wallet / biller / operator (`transactions.provider`).
+    pub provider: Option<String>,
     pub page: Option<i64>,
     pub page_size: Option<i64>,
 }
@@ -582,6 +584,10 @@ pub async fn list_transactions_handler(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .map(|s| format!("%{s}%"));
+    let provider_filter = q
+        .provider
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
 
     let pool = state.require_db()?;
 
@@ -601,9 +607,13 @@ pub async fn list_transactions_handler(
                OR COALESCE(t.reference_no, '') ILIKE $9
                OR COALESCE(t.note, '') ILIKE $9
                OR p.name ILIKE $9
+               OR COALESCE(t.provider, '') ILIKE $9
+               OR o.name ILIKE $9
+               OR u.name ILIKE $9
            )
+           AND ($10::text IS NULL OR t.provider = $10)
          ORDER BY t.created_at DESC
-         LIMIT $10 OFFSET $11"
+         LIMIT $11 OFFSET $12"
     );
 
     let rows = sqlx::query_as::<_, TransactionDto>(&list_sql)
@@ -616,6 +626,7 @@ pub async fn list_transactions_handler(
         .bind(q.user_id)
         .bind(q.status.as_deref())
         .bind(search_pattern.as_deref())
+        .bind(provider_filter.as_deref())
         .bind(page_size)
         .bind(offset)
         .fetch_all(pool)
@@ -633,6 +644,8 @@ pub async fn list_transactions_handler(
                 COALESCE(SUM(t.total_amount) FILTER (WHERE t.status = 'PENDING_VOID'), 0)::bigint AS pending_void_amount
          FROM transactions t
          INNER JOIN products p ON p.id = t.product_id
+         INNER JOIN outlets o ON o.id = t.outlet_id
+         INNER JOIN users u ON u.id = t.user_id
          WHERE t.business_date >= $1
            AND t.business_date <= $2
            AND ($3::uuid IS NULL OR t.outlet_id = $3)
@@ -647,7 +660,11 @@ pub async fn list_transactions_handler(
                OR COALESCE(t.reference_no, '') ILIKE $9
                OR COALESCE(t.note, '') ILIKE $9
                OR p.name ILIKE $9
-           )",
+               OR COALESCE(t.provider, '') ILIKE $9
+               OR o.name ILIKE $9
+               OR u.name ILIKE $9
+           )
+           AND ($10::text IS NULL OR t.provider = $10)",
     )
     .bind(start_date)
     .bind(end_date)
@@ -658,6 +675,7 @@ pub async fn list_transactions_handler(
     .bind(q.user_id)
     .bind(q.status.as_deref())
     .bind(search_pattern.as_deref())
+    .bind(provider_filter.as_deref())
     .fetch_one(pool)
     .await?;
 

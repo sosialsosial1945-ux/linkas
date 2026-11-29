@@ -39,6 +39,7 @@ import type {
   ListReceivablesResponse,
   ListTransactionsResponse,
   ListVoidRequestsResponse,
+  OutletDto,
   PaymentMethod,
   ProductDto,
   ProfitQuoteDto,
@@ -112,6 +113,9 @@ export function KasirShell({ children }: KasirShellProps) {
   const { isDark, toggle: toggleTheme } = useColorScheme();
 
   const [user, setUser] = useState<AuthUser | null>(null);
+  // Owner membuka portal kasir atas nama satu gerai (?outletId= atau gerai aktif pertama).
+  const [ownerOutlets, setOwnerOutlets] = useState<OutletDto[]>([]);
+  const [ownerOutletId, setOwnerOutletId] = useState<string | null>(null);
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [summary, setSummary] = useState<KasirTodaySummaryResponse | null>(null);
   const [transactions, setTransactions] = useState<TransactionDto[]>([]);
@@ -131,16 +135,18 @@ export function KasirShell({ children }: KasirShellProps) {
   }, []);
 
   const loadOutletData = useCallback(async () => {
+    // STAFF: server memaksa gerai sendiri. OWNER: kirim outletId gerai yang dipilih.
+    const o = ownerOutletId ? `&outletId=${ownerOutletId}` : "";
     const [sum, txs, exps, recs, voids] = await Promise.all([
-      apiFetch<KasirTodaySummaryResponse>("/api/v1/kasir/today-summary").catch(() => null),
+      apiFetch<KasirTodaySummaryResponse>(`/api/v1/kasir/today-summary?x=1${o}`).catch(() => null),
       apiFetch<ListTransactionsResponse>(
-        `/api/v1/transactions?startDate=${today}&endDate=${today}&pageSize=200`
+        `/api/v1/transactions?startDate=${today}&endDate=${today}&pageSize=200${o}`
       ).catch(() => null),
-      apiFetch<ListExpensesResponse>(`/api/v1/expenses?startDate=${today}&endDate=${today}`).catch(
+      apiFetch<ListExpensesResponse>(`/api/v1/expenses?startDate=${today}&endDate=${today}${o}`).catch(
         () => null
       ),
-      apiFetch<ListReceivablesResponse>("/api/v1/receivables").catch(() => null),
-      apiFetch<ListVoidRequestsResponse>("/api/v1/void-requests?pageSize=100").catch(() => null),
+      apiFetch<ListReceivablesResponse>(`/api/v1/receivables?x=1${o}`).catch(() => null),
+      apiFetch<ListVoidRequestsResponse>(`/api/v1/void-requests?pageSize=100${o}`).catch(() => null),
     ]);
     setSummary(sum);
     setTransactions(txs?.data ?? []);
@@ -151,9 +157,9 @@ export function KasirShell({ children }: KasirShellProps) {
       notes[v.transactionId] = { reason: v.reason, ownerNote: v.ownerNote };
     }
     setVoidNotes(notes);
-  }, [today]);
+  }, [ownerOutletId, today]);
 
-  // Muat sesi + produk + data gerai sekali di level layout.
+  // Muat sesi + produk sekali di level layout; Owner juga memuat daftar gerai.
   useEffect(() => {
     let active = true;
     Promise.all([
@@ -164,7 +170,15 @@ export function KasirShell({ children }: KasirShellProps) {
         if (!active) return;
         setUser(meRes.user);
         setProducts(prodList);
-        await loadOutletData();
+        if (meRes.user.role === "OWNER") {
+          const list = await apiFetch<OutletDto[]>("/api/v1/outlets").catch(() => [] as OutletDto[]);
+          if (!active) return;
+          const activeOutlets = list.filter((x) => x.isActive);
+          setOwnerOutlets(activeOutlets);
+          const wanted = new URLSearchParams(window.location.search).get("outletId");
+          const chosen = activeOutlets.find((x) => x.id === wanted) ?? activeOutlets[0] ?? null;
+          setOwnerOutletId(chosen?.id ?? null);
+        }
         if (active) setLoading(false);
       })
       .catch((err) => {
@@ -206,6 +220,13 @@ export function KasirShell({ children }: KasirShellProps) {
       setRefreshing(false);
     }
   }, [ensureSession, loadOutletData]);
+
+  // Muat data gerai setelah sesi siap (dan setiap Owner mengganti gerai).
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === "OWNER" && !ownerOutletId) return;
+    void loadOutletData();
+  }, [loadOutletData, ownerOutletId, user]);
 
   // Saat HP dibuka kembali (tab/aplikasi kembali aktif), pastikan sesi masih milik HP ini.
   useEffect(() => {
@@ -318,6 +339,7 @@ export function KasirShell({ children }: KasirShellProps) {
         method: "POST",
         idempotencyKey: createIdempotencyKey(),
         body: {
+          outletId: ownerOutletId ?? undefined,
           productId: input.productId,
           provider: input.provider,
           principalAmount: input.principalAmount,
@@ -328,7 +350,7 @@ export function KasirShell({ children }: KasirShellProps) {
       await refresh();
       return created;
     },
-    [refresh]
+    [ownerOutletId, refresh]
   );
 
   const handleSaveTransaction = async (e: React.FormEvent) => {
@@ -415,11 +437,11 @@ export function KasirShell({ children }: KasirShellProps) {
       await apiFetch("/api/v1/expenses", {
         method: "POST",
         idempotencyKey: createIdempotencyKey(),
-        body: { category: input.category, amount: input.amount, note: input.note },
+        body: { outletId: ownerOutletId ?? undefined, category: input.category, amount: input.amount, note: input.note },
       });
       await refresh();
     },
-    [refresh]
+    [ownerOutletId, refresh]
   );
 
   const addReceivable = useCallback(
@@ -427,6 +449,7 @@ export function KasirShell({ children }: KasirShellProps) {
       await apiFetch("/api/v1/receivables", {
         method: "POST",
         body: {
+          outletId: ownerOutletId ?? undefined,
           type: input.type,
           partyName: input.partyName,
           amount: input.amount,
@@ -435,7 +458,7 @@ export function KasirShell({ children }: KasirShellProps) {
       });
       await refresh();
     },
-    [refresh]
+    [ownerOutletId, refresh]
   );
 
   // ----- Logout ------------------------------------------------------------
@@ -454,11 +477,15 @@ export function KasirShell({ children }: KasirShellProps) {
     () =>
       user
         ? {
-            id: user.outletId ?? "",
-            name: summary?.outletName ?? user.outletName ?? "Portal Kasir",
+            id: ownerOutletId ?? user.outletId ?? "",
+            name:
+              summary?.outletName ??
+              ownerOutlets.find((x) => x.id === ownerOutletId)?.name ??
+              user.outletName ??
+              "Portal Kasir",
           }
         : null,
-    [summary?.outletName, user]
+    [ownerOutletId, ownerOutlets, summary?.outletName, user]
   );
 
   const openReceivablesCount = useMemo(
@@ -582,6 +609,20 @@ export function KasirShell({ children }: KasirShellProps) {
                 <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                   <span className="font-mono">{user.userCode}</span> · {user.name}
                 </p>
+                {user.role === "OWNER" && ownerOutlets.length > 1 && (
+                  <select
+                    value={ownerOutletId ?? ""}
+                    onChange={(e) => setOwnerOutletId(e.target.value)}
+                    aria-label="Pilih gerai yang dibuka Owner"
+                    className="mt-0.5 h-6 max-w-[180px] rounded-md border border-[#00529C]/15 bg-white/70 px-1.5 text-[10px] font-semibold text-[#00529C] dark:border-white/15 dark:bg-white/10 dark:text-[#60B2FF]"
+                  >
+                    {ownerOutlets.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.code} · {x.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
 

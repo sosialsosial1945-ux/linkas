@@ -1,49 +1,80 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FileSpreadsheet,
+  Bell,
+  Check,
+  Copy,
   LayoutDashboard,
   LogOut,
-  ReceiptText,
+  Menu,
+  Moon,
+  Receipt,
   Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
+  Store,
+  Sun,
+  Wallet,
+  X,
 } from "lucide-react";
 import { apiFetch, LinkKasApiError } from "@/lib/api/client";
-import type { AuthUser, ListVoidRequestsResponse, OutletDto, ProductDto } from "@/types/api";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { BrandLogo } from "@/components/ui/BrandLogo";
-import { CommandPalette } from "@/components/owner/CommandPalette";
-import { OwnerContext } from "@/components/layout/OwnerContext";
+import { useColorScheme } from "@/lib/linkas/theme";
+import { todayBusinessDate, type DateRangeKey } from "@/lib/linkas/owner-range";
+import type { AuthUser, ListVoidRequestsResponse, OutletDto, ProductDto, TransactionDto } from "@/types/api";
+import { LinkasBrandLogo } from "@/components/linkas/LinkasBrand";
+import { LinkasReceiptModal, toReceiptTx, type VoidNoteMap } from "@/components/linkas/LinkasReceiptModal";
+import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
+import { OwnerContext, type OwnerContextValue } from "@/components/layout/OwnerContext";
 
-interface OwnerShellProps {
-  children: React.ReactNode;
-}
-
-const OWNER_NAV = [
-  { href: "/owner/dashboard", label: "Ringkasan", icon: LayoutDashboard },
-  { href: "/owner/transaksi", label: "Transaksi", icon: FileSpreadsheet },
-  { href: "/owner/pembatalan", label: "Pembatalan", icon: ShieldCheck },
-  { href: "/owner/pengeluaran", label: "Pengeluaran", icon: ReceiptText },
-  { href: "/owner/pengaturan", label: "Pengaturan", icon: Settings },
+const NAV_ITEMS = [
+  { href: "/owner/dashboard", label: "Ringkasan", Icon: LayoutDashboard },
+  { href: "/owner/transaksi", label: "Transaksi", Icon: Receipt },
+  { href: "/owner/gerai-penjaga", label: "Gerai & Penjaga", Icon: Store },
+  { href: "/owner/pengeluaran", label: "Pengeluaran & Piutang", Icon: Wallet },
+  { href: "/owner/pembatalan", label: "Transaksi Dibatalkan", Icon: ShieldCheck },
+  { href: "/owner/pengaturan", label: "Pengaturan", Icon: Settings },
 ] as const;
 
-export function OwnerShell({ children }: OwnerShellProps) {
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0]?.[0] ?? "";
+  const second = parts[1]?.[0] ?? "";
+  return (first + second).toUpperCase() || "OW";
+}
+
+/**
+ * Cangkang portal Owner — port 1:1 `LinkasOwnerView` prototype RapiUI:
+ * sidebar kaca 240px, drawer di HP, header pencarian cepat + lonceng + tema +
+ * chip pengguna, kartu "Portal Kasir Mobile". Halaman menjadi route Next.
+ */
+export function OwnerShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { isDark, toggle: toggleTheme } = useColorScheme();
+
   const [user, setUser] = useState<AuthUser | null>(null);
   const [outlets, setOutlets] = useState<OutletDto[]>([]);
   const [products, setProducts] = useState<ProductDto[]>([]);
-  const [loading, setLoading] = useState(true);
   const [pendingVoids, setPendingVoids] = useState(0);
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [logoutOpen, setLogoutOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [quickSearch, setQuickSearch] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<string>(() => todayBusinessDate());
+  const [dateRange, setDateRange] = useState<DateRangeKey>("hari");
+  const [toast, setToast] = useState<ToastNotice | null>(null);
+  const toastId = useRef(0);
+  const [receipt, setReceipt] = useState<{ tx: TransactionDto; notes?: VoidNoteMap } | null>(null);
+
+  const notify = useCallback((message: string, tone: ToastNotice["tone"] = "success") => {
+    toastId.current += 1;
+    setToast({ id: toastId.current, tone, message });
+  }, []);
 
   const refreshPendingVoids = useCallback(() => {
     apiFetch<ListVoidRequestsResponse>("/api/v1/void-requests?status=PENDING&pageSize=1")
@@ -63,16 +94,13 @@ export function OwnerShell({ children }: OwnerShellProps) {
       .catch(() => {});
   }, []);
 
-  // Muat auth + master data SEKALI secara paralel di level layout (0 re-fetch saat pindah tab!)
   useEffect(() => {
     let active = true;
     Promise.all([
       apiFetch<{ user: AuthUser }>("/api/v1/auth/me"),
       apiFetch<OutletDto[]>("/api/v1/outlets").catch(() => [] as OutletDto[]),
       apiFetch<ProductDto[]>("/api/v1/products?includeInactive=true").catch(() => [] as ProductDto[]),
-      apiFetch<ListVoidRequestsResponse>("/api/v1/void-requests?status=PENDING&pageSize=1").catch(
-        () => null
-      ),
+      apiFetch<ListVoidRequestsResponse>("/api/v1/void-requests?status=PENDING&pageSize=1").catch(() => null),
     ])
       .then(([meRes, oList, pList, vr]) => {
         if (!active) return;
@@ -100,20 +128,7 @@ export function OwnerShell({ children }: OwnerShellProps) {
     };
   }, [refreshOutlets, refreshPendingVoids, router]);
 
-  // Shortcut ⌘K / Ctrl+K untuk Command Palette
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPaletteOpen((v) => !v);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
   const handleLogout = async () => {
-    setLoggingOut(true);
     try {
       await apiFetch("/api/v1/auth/logout", { method: "POST" });
     } finally {
@@ -121,7 +136,33 @@ export function OwnerShell({ children }: OwnerShellProps) {
     }
   };
 
-  const ctxValue = useMemo(
+  const handleQuickSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = quickSearch.trim().toLowerCase();
+    if (!q) return;
+    setMobileNavOpen(false);
+    if (q.includes("batal")) router.push("/owner/pembatalan");
+    else if (q.includes("gerai") || q.includes("penjaga") || q.includes("pegawai") || q.includes("kasir"))
+      router.push("/owner/gerai-penjaga");
+    else if (q.includes("tarif") || q.includes("pin") || q.includes("atur")) router.push("/owner/pengaturan");
+    else if (q.includes("piutang") || q.includes("keluar") || q.includes("biaya")) router.push("/owner/pengeluaran");
+    else router.push(`/owner/transaksi?q=${encodeURIComponent(quickSearch.trim())}`);
+  };
+
+  const handleCopyPortalLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/kasir`);
+    } catch {
+      // abaikan bila clipboard tidak tersedia
+    }
+    setCopiedLink(true);
+    notify("Tautan portal kasir disalin.", "info");
+    window.setTimeout(() => setCopiedLink(false), 1800);
+  };
+
+  const openReceipt = useCallback((tx: TransactionDto, notes?: VoidNoteMap) => setReceipt({ tx, notes }), []);
+
+  const ctxValue = useMemo<OwnerContextValue | null>(
     () =>
       user
         ? {
@@ -131,26 +172,28 @@ export function OwnerShell({ children }: OwnerShellProps) {
             pendingVoids,
             refreshOutlets,
             refreshPendingVoids,
+            selectedDate,
+            setSelectedDate,
+            dateRange,
+            setDateRange,
+            notify,
+            openReceipt,
           }
         : null,
-    [outlets, pendingVoids, products, refreshOutlets, refreshPendingVoids, user]
+    [dateRange, notify, openReceipt, outlets, pendingVoids, products, refreshOutlets, refreshPendingVoids, selectedDate, user]
   );
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
-        <div
-          className="h-14 animate-pulse rounded-2xl"
-          style={{ backgroundColor: "var(--bg-subtle)" }}
-        />
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-28 animate-pulse rounded-3xl"
-              style={{ backgroundColor: "var(--bg-subtle)" }}
-            />
-          ))}
+      <div className="linkas-owner-bg flex min-h-screen">
+        <aside className="hidden w-[240px] shrink-0 border-r border-slate-200/70 bg-white/80 lg:block dark:border-white/8 dark:bg-[#0B1528]/82" />
+        <div className="flex-1 space-y-5 p-6">
+          <div className="h-16 animate-pulse rounded-2xl bg-white/70 dark:bg-white/10" />
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-44 animate-pulse rounded-2xl bg-white/70 dark:bg-white/10" />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -171,7 +214,6 @@ export function OwnerShell({ children }: OwnerShellProps) {
     );
   }
 
-  // State 403: STAFF tidak boleh mengakses Portal Owner (docs/04 §4.5)
   if (user.role !== "OWNER") {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-4 text-center">
@@ -187,227 +229,184 @@ export function OwnerShell({ children }: OwnerShellProps) {
     );
   }
 
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between p-4">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between gap-2 px-2 pt-1">
+          <LinkasBrandLogo variant="banner" size="sm" priority />
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Tutup menu"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 lg:hidden dark:hover:bg-slate-800"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <nav aria-label="Menu Owner" className="space-y-1">
+          {NAV_ITEMS.map(({ href, label, Icon }) => {
+            const active = pathname.startsWith(href);
+            const badge = href === "/owner/pembatalan" && pendingVoids > 0 ? pendingVoids : undefined;
+            return (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setMobileNavOpen(false)}
+                aria-current={active ? "page" : undefined}
+                className={`flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-[13px] transition-all ${
+                  active
+                    ? "bg-gradient-to-r from-[#00529C] to-[#0277BD] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(0,82,156,0.45)]"
+                    : "font-medium text-slate-600 hover:bg-[#00529C]/[0.07] hover:text-[#00529C] dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-3">
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`} />
+                  <span className="truncate">{label}</span>
+                </span>
+                {badge !== undefined && (
+                  <span
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                      active ? "bg-white/20 text-white" : "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="space-y-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="space-y-2 rounded-xl border border-slate-200/70 bg-slate-50 p-3 dark:border-slate-700/60 dark:bg-slate-800/60">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Portal Kasir Mobile</p>
+            <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">{outlets.length} Gerai</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => router.push("/kasir")}
+              className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-[#00529C] transition-colors hover:border-[#00529C] dark:border-slate-700 dark:bg-[#111827] dark:text-[#60B2FF]"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>Buka Kasir</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyPortalLink}
+              title="Salin tautan portal"
+              aria-label="Salin tautan portal"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#00529C] dark:border-slate-700 dark:bg-[#111827] dark:hover:text-[#60B2FF]"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
+        >
+          <LogOut className="h-4 w-4 shrink-0" />
+          <span>Keluar</span>
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <OwnerContext.Provider value={ctxValue}>
-      <div className="mx-auto flex min-h-dvh w-full max-w-7xl flex-col lg:flex-row lg:gap-6 lg:px-6 lg:py-6">
-        {/* Desktop Floating Sidebar */}
-        <aside
-          aria-label="Navigasi portal Owner"
-          className="hidden lg:sticky lg:top-6 lg:flex lg:h-[calc(100dvh-48px)] lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-3xl lg:border lg:p-5"
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <div>
-            <div className="flex items-center justify-between gap-2 pb-4">
-              <div>
-                <BrandLogo size="sm" />
-                <p className="mt-1 text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-                  Portal Owner · {outlets.length || 6} Gerai
-                </p>
-              </div>
-              <ThemeToggle />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="mb-4 flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-medium"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Cari menu / gerai…</span>
-              </span>
-              <kbd
-                className="tabular-rupiah rounded border px-1.5 py-0.5 text-[10px]"
-                style={{ borderColor: "var(--border-strong)" }}
-              >
-                ⌘K
-              </kbd>
-            </button>
-
-            <ul className="space-y-1.5">
-              {OWNER_NAV.map((item) => {
-                const Icon = item.icon;
-                const active = pathname.startsWith(item.href);
-                const showBadge = item.href === "/owner/pembatalan" && pendingVoids > 0;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors"
-                      style={{
-                        backgroundColor: active ? "var(--accent-primary-soft)" : "transparent",
-                        color: active ? "var(--accent-primary)" : "var(--text-secondary)",
-                      }}
-                    >
-                      <span className="flex items-center gap-3">
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>{item.label}</span>
-                      </span>
-                      {showBadge && (
-                        <span
-                          className="tabular-rupiah rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
-                          style={{ backgroundColor: "var(--accent-warm)" }}
-                        >
-                          {pendingVoids}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <div
-            className="mt-6 rounded-2xl border p-3.5"
-            style={{
-              backgroundColor: "var(--bg-elevated)",
-              borderColor: "var(--border-subtle)",
-            }}
-          >
-            <span
-              className="tabular-rupiah inline-block rounded-md px-2 py-0.5 text-xs font-semibold"
-              style={{
-                backgroundColor: "var(--accent-primary-soft)",
-                color: "var(--accent-primary)",
-              }}
-            >
-              {user.userCode}
-            </span>
-            <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug">{user.name}</p>
-            <button
-              type="button"
-              onClick={() => setLogoutOpen(true)}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border py-2 text-xs font-semibold"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Keluar</span>
-            </button>
-          </div>
+      <div className="linkas-owner-bg flex min-h-screen text-slate-900 dark:text-slate-100">
+        <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 border-r border-slate-200/70 bg-white/80 backdrop-blur-xl lg:block dark:border-white/8 dark:bg-[#0B1528]/82">
+          {sidebarContent}
         </aside>
 
-        {/* Mobile Top Bar */}
-        <header
-          className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b px-4 py-2.5 backdrop-blur-sm lg:hidden"
-          style={{
-            backgroundColor: "color-mix(in srgb, var(--bg-canvas) 92%, transparent)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BrandLogo size="sm" />
-            <div className="min-w-0">
-              <p className="truncate text-xs font-bold leading-tight">{user.name}</p>
-              <p className="tabular-rupiah text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {user.userCode}
-              </p>
+        {mobileNavOpen && (
+          <div onClick={() => setMobileNavOpen(false)} className="fixed inset-0 z-50 flex bg-slate-950/50 backdrop-blur-xs lg:hidden">
+            <aside
+              onClick={(e) => e.stopPropagation()}
+              className="h-full w-72 max-w-[85vw] border-r border-slate-200 bg-white/95 backdrop-blur-xl dark:border-slate-800 dark:bg-[#0B1528]/95"
+            >
+              {sidebarContent}
+            </aside>
+          </div>
+        )}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200/70 bg-white/75 px-4 backdrop-blur-xl sm:px-6 lg:px-8 dark:border-white/8 dark:bg-[#0B1528]/78">
+            <div className="flex min-w-0 max-w-md flex-1 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                aria-label="Buka menu navigasi"
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 lg:hidden dark:border-slate-700 dark:text-white"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+
+              <form onSubmit={handleQuickSearchSubmit} className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={quickSearch}
+                  onChange={(e) => setQuickSearch(e.target.value)}
+                  placeholder="Cari transaksi, bank (BCA/BRI), GoPay, gerai…"
+                  className="h-9 w-full rounded-xl border border-slate-200/80 bg-slate-50 pr-4 pl-10 text-xs text-slate-900 transition-colors placeholder:text-slate-400 focus:border-[#00529C] focus:bg-white sm:text-sm dark:border-slate-700/80 dark:bg-slate-800/70 dark:text-white dark:focus:border-[#60B2FF] dark:focus:bg-slate-900"
+                />
+              </form>
             </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Cari menu atau gerai"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              <Search className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <ThemeToggle />
-            <button
-              type="button"
-              onClick={() => setLogoutOpen(true)}
-              aria-label="Keluar dari LinKas"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </header>
 
-        <main className="min-w-0 flex-1 px-4 pt-4 pb-24 lg:px-0 lg:pt-0 lg:pb-6">
-          {children}
-        </main>
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              <Link
+                href="/owner/pembatalan"
+                aria-label="Notifikasi transaksi dibatalkan"
+                title="Transaksi dibatalkan menunggu"
+                className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <Bell className="h-4 w-4" />
+                {pendingVoids > 0 && (
+                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-[#111827]" />
+                )}
+              </Link>
 
-        {/* Mobile 5-Tab Bottom Navigation */}
-        <nav
-          aria-label="Navigasi bawah portal Owner"
-          className="fixed inset-x-0 bottom-0 z-30 border-t px-1 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden"
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <ul className="grid grid-cols-5 gap-0.5">
-            {OWNER_NAV.map((item) => {
-              const Icon = item.icon;
-              const active = pathname.startsWith(item.href);
-              const showBadge = item.href === "/owner/pembatalan" && pendingVoids > 0;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className="relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold"
-                    style={{
-                      backgroundColor: active ? "var(--accent-primary-soft)" : "transparent",
-                      color: active ? "var(--accent-primary)" : "var(--text-secondary)",
-                    }}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
-                    {showBadge && (
-                      <span
-                        className="tabular-rupiah absolute top-1 right-2 rounded-full px-1.5 text-[10px] font-bold text-white"
-                        style={{ backgroundColor: "var(--accent-warm)" }}
-                      >
-                        {pendingVoids}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[#00529C] transition-colors hover:bg-[#EBF4FC] dark:text-[#60B2FF] dark:hover:bg-slate-800"
+              >
+                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
 
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+              <div className="hidden items-center gap-2.5 border-l border-slate-200 pl-2 sm:flex dark:border-slate-800">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#EBF4FC] text-xs font-bold text-[#00529C] dark:bg-[#00529C]/30 dark:text-[#60B2FF]">
+                  {initialsOf(user.name)}
+                </span>
+                <div className="leading-tight">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">{user.name}</p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">Owner · {user.userCode}</p>
+                </div>
+              </div>
+            </div>
+          </header>
 
-        <ConfirmDialog
-          open={logoutOpen}
-          title="Keluar dari LinKas?"
-          description="Sesi Owner Anda di perangkat ini akan diakhiri."
-          confirmLabel="Keluar"
-          mascotSrc="/illustrations/logout.webp"
-          destructive
-          busy={loggingOut}
-          onConfirm={handleLogout}
-          onCancel={() => setLogoutOpen(false)}
-        />
+          <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        </div>
+
+        {receipt && (
+          <LinkasReceiptModal
+            tx={toReceiptTx(receipt.tx, receipt.notes)}
+            onClose={() => setReceipt(null)}
+            onNotify={(m) => notify(m, "info")}
+          />
+        )}
       </div>
+
+      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </OwnerContext.Provider>
   );
 }
