@@ -29,8 +29,8 @@ const VOID_REASON_PRESETS = [
 
 function statusBadgeFor(status: TxStatus) {
   if (status === "POSTED") return <StatusBadge tone="success" label="Aktif" />;
-  if (status === "PENDING_VOID") return <StatusBadge tone="warning" label="Menunggu Persetujuan" />;
-  return <StatusBadge tone="danger" label="Dibatalkan" />;
+  if (status === "PENDING_VOID") return <StatusBadge tone="warning" label="Menunggu" />;
+  return <StatusBadge tone="danger" label="Batal" />;
 }
 
 function KasirRiwayatInner() {
@@ -162,16 +162,11 @@ function KasirRiwayatInner() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold">Riwayat transaksi</h1>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Transaksi aktif dan status persetujuan pembatalan gerai Anda.
-          </p>
-        </div>
+        <h1 className="text-xl font-bold">Riwayat</h1>
         <button
           type="button"
           onClick={loadList}
-          aria-label="Muat ulang riwayat transaksi"
+          aria-label="Muat ulang riwayat"
           className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
           style={{
             backgroundColor: "var(--bg-surface)",
@@ -186,7 +181,7 @@ function KasirRiwayatInner() {
       {/* Hold Cash Banner CP-004 */}
       {summary && summary.pendingVoidCount > 0 && (
         <div
-          className="flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm"
+          className="flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs"
           style={{
             backgroundColor: "var(--status-warning-soft)",
             borderColor: "color-mix(in srgb, var(--status-warning) 35%, transparent)",
@@ -194,9 +189,8 @@ function KasirRiwayatInner() {
           }}
         >
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p className="leading-snug font-medium">
-            {summary.pendingVoidCount} transaksi ({formatRupiah(summary.pendingVoidAmount)}) sedang
-            ditahan menunggu persetujuan Owner.
+          <p className="leading-snug font-semibold">
+            {summary.pendingVoidCount} transaksi ({formatRupiah(summary.pendingVoidAmount)}) ditahan — menunggu Owner.
           </p>
         </div>
       )}
@@ -217,8 +211,8 @@ function KasirRiwayatInner() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari produk, no. struk, atau catatan…"
-              aria-label="Cari riwayat transaksi"
+              placeholder="Cari produk atau referensi…"
+              aria-label="Cari riwayat"
               className="lk-input lk-input-search"
             />
           </div>
@@ -332,7 +326,7 @@ function KasirRiwayatInner() {
                   {formatRupiah(tx.totalAmount)}
                 </span>
                 <span className="tabular-rupiah text-xs font-semibold" style={{ color: "var(--accent-primary)" }}>
-                  Untung {formatRupiah(tx.netProfit)}
+                  Laba {formatRupiah(tx.netProfit)}
                 </span>
               </div>
 
@@ -383,13 +377,13 @@ function KasirRiwayatInner() {
       >
         <form onSubmit={handleSubmitVoid} className="p-6">
           <h1 id={voidTitleId} className="text-lg font-bold">
-            Ajukan pembatalan transaksi
+            Ajukan batal
           </h1>
           {voidTarget && (
-            <p className="mt-1.5 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              {voidTarget.productName} sebesar{" "}
-              <strong className="tabular-rupiah">{formatRupiah(voidTarget.totalAmount)}</strong> akan
-              ditahan sementara dari kas aktif sampai Owner menyetujui.
+            <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              {voidTarget.productName} ·{" "}
+              <strong className="tabular-rupiah">{formatRupiah(voidTarget.totalAmount)}</strong>{" "}
+              ditahan hingga disetujui Owner.
             </p>
           )}
 
@@ -458,7 +452,7 @@ function KasirRiwayatInner() {
 
       <WhatsAppReceiptDialog
         tx={waReceiptTx}
-        title="Kirim bukti transaksi ke WhatsApp"
+        title="Kirim bukti WA"
         closeLabel="Tutup"
         onClose={() => setWaReceiptTx(null)}
       />

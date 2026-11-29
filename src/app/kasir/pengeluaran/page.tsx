@@ -26,9 +26,9 @@ const EXPENSE_CATEGORIES = [
 ] as const;
 
 const RECEIVABLE_TYPES: { value: ReceivableType; label: string; hint: string }[] = [
-  { value: "KASBON", label: "Kasbon", hint: "Pelanggan bayar menyusul" },
-  { value: "SALAH_TF", label: "Salah TF", hint: "Salah kirim rekening" },
-  { value: "DANA_TALANGAN", label: "Dana Talangan", hint: "Talangan sementara" },
+  { value: "KASBON", label: "Kasbon", hint: "Bayar menyusul" },
+  { value: "SALAH_TF", label: "Salah TF", hint: "Salah rekening" },
+  { value: "DANA_TALANGAN", label: "Talangan", hint: "Dana sementara" },
 ];
 
 function parseDigits(raw: string): number {
@@ -253,12 +253,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold">Pengeluaran dan uang belum kembali</h1>
-        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          Catat biaya operasional kios serta kasbon, salah TF, dan dana talangan.
-        </p>
-      </div>
+      <h1 className="text-xl font-bold">Pengeluaran</h1>
 
       {/* Switcher 2 Tab */}
       <div
@@ -268,19 +263,19 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
         <button
           type="button"
           onClick={() => setTab("pengeluaran")}
-          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold"
+          className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold"
           style={{
             backgroundColor: tab === "pengeluaran" ? "var(--accent-primary)" : "transparent",
             color: tab === "pengeluaran" ? "#ffffff" : "var(--text-secondary)",
           }}
         >
           <Receipt className="h-4 w-4" aria-hidden="true" />
-          <span>Pengeluaran Kios</span>
+          <span>Operasional</span>
         </button>
         <button
           type="button"
           onClick={() => setTab("piutang")}
-          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold"
+          className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold"
           style={{
             backgroundColor: tab === "piutang" ? "var(--accent-primary)" : "transparent",
             color: tab === "piutang" ? "#ffffff" : "var(--text-secondary)",
@@ -288,7 +283,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
         >
           <HandCoins className="h-4 w-4" aria-hidden="true" />
           <span>
-            Uang Belum Kembali
+            Piutang
             {receivables && receivables.summary.openCount + receivables.summary.partialCount > 0
               ? ` (${receivables.summary.openCount + receivables.summary.partialCount})`
               : ""}
@@ -303,9 +298,9 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="text-sm font-bold">Catat pengeluaran hari ini</h2>
+              <h2 className="text-sm font-bold">Catat pengeluaran</h2>
               <span className="tabular-rupiah text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
-                Total hari ini {formatRupiah(expenses?.totalActiveAmount ?? 0)}
+                Hari ini {formatRupiah(expenses?.totalActiveAmount ?? 0)}
               </span>
             </div>
 
@@ -323,7 +318,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
             <form onSubmit={handleCreateExpense} className="space-y-3">
               <div>
                 <label htmlFor="exp-cat" className="mb-1 block text-xs font-semibold">
-                  Kategori pengeluaran
+                  Kategori
                 </label>
                 <select
                   id="exp-cat"
@@ -349,7 +344,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   required
                   value={formatInputDigits(expAmount)}
                   onChange={(e) => setExpAmount(parseDigits(e.target.value))}
-                  placeholder="Contoh: 25.000"
+                  placeholder="25.000"
                   className="lk-input tabular-rupiah"
                 />
               </div>
@@ -364,7 +359,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   maxLength={200}
                   value={expNote}
                   onChange={(e) => setExpNote(e.target.value)}
-                  placeholder="Contoh: Beli 3 roll kertas thermal EDC"
+                  placeholder="Beli kertas struk EDC"
                   className="lk-input"
                 />
               </div>
@@ -376,7 +371,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-sm font-bold">Daftar pengeluaran hari ini</h2>
+            <h2 className="text-sm font-bold">Riwayat hari ini</h2>
             {loading ? (
               <div className="h-24 animate-pulse rounded-2xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
             ) : !expenses || expenses.data.length === 0 ? (
@@ -388,7 +383,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   color: "var(--text-secondary)",
                 }}
               >
-                Belum ada pengeluaran kios tercatat hari ini.
+                Belum ada pengeluaran hari ini.
               </p>
             ) : (
               expenses.data.map((ex) => (
@@ -408,7 +403,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                     <div className="mt-1">
                       <StatusBadge
                         tone={ex.status === "ACTIVE" ? "success" : "danger"}
-                        label={ex.status === "ACTIVE" ? "Aktif" : "Dibatalkan"}
+                        label={ex.status === "ACTIVE" ? "Aktif" : "Batal"}
                       />
                     </div>
                   </div>
@@ -424,7 +419,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
             <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h2 className="text-sm font-bold">Catat kasbon, salah TF, atau talangan</h2>
+              <h2 className="text-sm font-bold">Catat piutang</h2>
               <span className="tabular-rupiah text-xs font-bold" style={{ color: "var(--accent-warm)" }}>
                 Sisa {formatRupiah(receivables?.summary.totalOutstanding ?? 0)}
               </span>
@@ -438,7 +433,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   color: "var(--accent-warm)",
                 }}
               >
-                Tertaut dengan transaksi <span className="tabular-rupiah font-bold">{prefillTxNo}</span>.
+                Terkait transaksi <span className="tabular-rupiah font-bold">{prefillTxNo}</span>
               </p>
             )}
 
@@ -455,7 +450,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
 
             <form onSubmit={handleCreateReceivable} className="space-y-3">
               <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <legend className="mb-1 text-xs font-semibold">Kategori catatan</legend>
+                <legend className="mb-1 text-xs font-semibold">Jenis</legend>
                 {RECEIVABLE_TYPES.map((t) => (
                   <label key={t.value} className="lk-radio-tile">
                     <input
@@ -478,7 +473,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
 
               <div>
                 <label htmlFor="rec-party" className="mb-1 block text-xs font-semibold">
-                  Nama pelanggan atau pihak terkait
+                  Nama pihak
                 </label>
                 <input
                   id="rec-party"
@@ -487,14 +482,14 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   maxLength={100}
                   value={recParty}
                   onChange={(e) => setRecParty(e.target.value)}
-                  placeholder="Contoh: Ibu Rina (Tetangga Kios)"
+                  placeholder="Ibu Rina"
                   className="lk-input"
                 />
               </div>
 
               <div>
                 <label htmlFor="rec-amount" className="mb-1 block text-xs font-semibold">
-                  Nominal belum kembali (Rp)
+                  Nominal (Rp)
                 </label>
                 <input
                   id="rec-amount"
@@ -503,14 +498,14 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   required
                   value={formatInputDigits(recAmount)}
                   onChange={(e) => setRecAmount(parseDigits(e.target.value))}
-                  placeholder="Contoh: 500.000"
+                  placeholder="500.000"
                   className="lk-input tabular-rupiah"
                 />
               </div>
 
               <div>
                 <label htmlFor="rec-note" className="mb-1 block text-xs font-semibold">
-                  Kronologi / catatan singkat
+                  Catatan
                 </label>
                 <textarea
                   id="rec-note"
@@ -519,8 +514,8 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   maxLength={300}
                   value={recNote}
                   onChange={(e) => setRecNote(e.target.value)}
-                  placeholder="Contoh: Transfer salah 1 digit, sudah dihubungi dan janji dikembalikan besok."
-                  className="lk-input min-h-[68px]"
+                  placeholder="Keterangan singkat (min. 5 karakter)"
+                  className="lk-input min-h-[64px]"
                 />
               </div>
 
@@ -532,7 +527,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
           </section>
 
           <section className="space-y-2.5">
-            <h2 className="text-sm font-bold">Daftar uang belum kembali</h2>
+            <h2 className="text-sm font-bold">Daftar piutang</h2>
             {!receivables || receivables.data.length === 0 ? (
               <p
                 className="rounded-2xl border p-4 text-center text-xs"
@@ -542,7 +537,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   color: "var(--text-secondary)",
                 }}
               >
-                Tidak ada catatan kasbon, salah TF, atau dana talangan aktif.
+                Tidak ada piutang aktif.
               </p>
             ) : (
               receivables.data.map((r) => (
@@ -566,7 +561,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                   </p>
                   <div className="mt-2.5 flex items-baseline justify-between text-xs">
                     <span style={{ color: "var(--text-muted)" }}>
-                      Total {formatRupiah(r.amount)} · Terbayar {formatRupiah(r.paidAmount)}
+                      Total {formatRupiah(r.amount)} · Bayar {formatRupiah(r.paidAmount)}
                     </span>
                     <span className="tabular-rupiah text-sm font-bold">
                       Sisa {formatRupiah(r.remainingAmount)}
@@ -579,7 +574,7 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
                       className="lk-btn-primary mt-3 min-h-[42px] w-full text-xs"
                     >
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      <span>Catat Pembayaran / Pelunasan</span>
+                      <span>Catat Bayar</span>
                     </button>
                   )}
                 </div>

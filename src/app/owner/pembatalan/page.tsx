@@ -238,21 +238,14 @@ function OwnerPembatalanInner() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Pengawasan pembatalan & jejak audit permanen
-          </p>
-          <h1 className="mt-0.5 text-2xl font-bold leading-tight">
-            Persetujuan pembatalan transaksi
-          </h1>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold leading-tight">Pembatalan</h1>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={loadList}
-            aria-label="Muat ulang daftar pembatalan"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border"
+            aria-label="Muat ulang pembatalan"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-subtle)",
@@ -266,17 +259,17 @@ function OwnerPembatalanInner() {
               type="button"
               disabled={exporting}
               onClick={handleExportArchive}
-              className="lk-btn-primary min-h-[44px] px-4 text-sm"
+              className="lk-btn-primary min-h-[40px] px-3.5 text-xs"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>{exporting ? "Menyiapkan CSV…" : "Unduh Arsip CSV"}</span>
+              <span>{exporting ? "Menyiapkan…" : "Unduh CSV"}</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Single-Row Accessible Tabs (modern-web-guidance: tabs — underline + never wrap) */}
-      <div role="tablist" aria-label="Kategori pembatalan transaksi" className="lk-tablist">
+      <div role="tablist" aria-label="Kategori pembatalan" className="lk-tablist">
         <button
           id={tabPendingId}
           role="tab"
@@ -291,7 +284,7 @@ function OwnerPembatalanInner() {
           }}
           className="lk-tab inline-flex items-center gap-2"
         >
-          <span>Menunggu Persetujuan</span>
+          <span>Menunggu</span>
           {result && (
             <span
               className="tabular-rupiah rounded-full px-2 py-0.5 text-[11px] font-bold"
@@ -319,7 +312,7 @@ function OwnerPembatalanInner() {
           }}
           className="lk-tab inline-flex items-center gap-2"
         >
-          <span>Arsip Permanen Dibatalkan</span>
+          <span>Arsip Batal</span>
           {result && (
             <span
               className="tabular-rupiah rounded-full px-2 py-0.5 text-[11px] font-semibold"
@@ -489,7 +482,7 @@ function OwnerPembatalanInner() {
                         {formatWibTime(item.createdAt)}
                       </p>
                     </div>
-                    <StatusBadge tone="warning" label="Menunggu Persetujuan" />
+                    <StatusBadge tone="warning" label="Menunggu" />
                   </div>
 
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -498,13 +491,13 @@ function OwnerPembatalanInner() {
                       style={{ backgroundColor: "var(--bg-elevated)" }}
                     >
                       <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                        Nilai ditahan (Hold Cash)
+                        Nilai ditahan
                       </p>
                       <p className="tabular-rupiah mt-1 text-base font-bold">
                         {formatRupiah(item.totalAmount)}
                       </p>
                       <p className="tabular-rupiah text-[11px]" style={{ color: "var(--text-secondary)" }}>
-                        Potensi laba {formatRupiah(item.netProfit)}
+                        Laba {formatRupiah(item.netProfit)}
                       </p>
                     </div>
 
@@ -513,7 +506,7 @@ function OwnerPembatalanInner() {
                       style={{ backgroundColor: "var(--bg-elevated)" }}
                     >
                       <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                        Diajukan oleh pegawai
+                        Diajukan
                       </p>
                       <div className="mt-1 flex items-start gap-2">
                         <span
@@ -536,7 +529,7 @@ function OwnerPembatalanInner() {
                       style={{ backgroundColor: "var(--bg-elevated)" }}
                     >
                       <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                        Alasan pembatalan
+                        Alasan
                       </p>
                       <p className="mt-1 text-xs leading-relaxed">{item.reason}</p>
                     </div>
@@ -549,7 +542,7 @@ function OwnerPembatalanInner() {
                       className="lk-btn-secondary w-full sm:w-auto"
                     >
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      <span>Tolak Batal (Aktifkan Lagi)</span>
+                      <span>Tolak</span>
                     </button>
                     <button
                       type="button"
@@ -557,7 +550,7 @@ function OwnerPembatalanInner() {
                       className="lk-btn-danger w-full sm:w-auto"
                     >
                       <XCircle className="h-4 w-4" aria-hidden="true" />
-                      <span>Setujui Batal Permanen</span>
+                      <span>Setujui Batal</span>
                     </button>
                   </div>
                 </li>
@@ -570,17 +563,16 @@ function OwnerPembatalanInner() {
       {/* Panel Tab 2: Arsip Permanen Dibatalkan (BR-07 & BR-09) */}
       {tab === "archive" && (
         <div id={panelArchiveId} role="tabpanel" aria-labelledby={tabArchiveId} className="space-y-3">
-          <div
-            className="rounded-2xl border px-4 py-3 text-xs leading-relaxed"
+          <p
+            className="rounded-2xl border px-4 py-2.5 text-xs"
             style={{
               backgroundColor: "var(--bg-elevated)",
               borderColor: "var(--border-subtle)",
               color: "var(--text-secondary)",
             }}
           >
-            Arsip transaksi dibatalkan disimpan secara permanen untuk keperluan audit dan tidak dapat
-            dihapus atau dikembalikan ke status aktif.
-          </div>
+            Arsip permanen — tidak dapat dihapus atau dikembalikan ke aktif.
+          </p>
 
           {error ? (
             <div

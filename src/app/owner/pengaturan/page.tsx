@@ -34,10 +34,10 @@ type SettingsTab = "gerai" | "pegawai" | "produk" | "tarif" | "audit";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "gerai", label: "Gerai" },
-  { id: "pegawai", label: "Pegawai & ID" },
+  { id: "pegawai", label: "Pegawai" },
   { id: "produk", label: "Produk" },
-  { id: "tarif", label: "Tarif 3 Mode" },
-  { id: "audit", label: "Audit Log" },
+  { id: "tarif", label: "Tarif" },
+  { id: "audit", label: "Audit" },
 ];
 
 const PRODUCT_CATEGORIES = [
@@ -396,15 +396,8 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Pengaturan master tanpa perlu ubah kode
-          </p>
-          <h1 className="mt-0.5 text-2xl font-bold leading-tight">
-            Pengaturan gerai, pegawai, tarif &amp; audit
-          </h1>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold leading-tight">Pengaturan</h1>
         <button
           type="button"
           onClick={() => {
@@ -412,7 +405,7 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
             if (tab === "audit") void loadAudit();
           }}
           aria-label="Muat ulang pengaturan"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
           style={{
             backgroundColor: "var(--bg-surface)",
             borderColor: "var(--border-subtle)",
@@ -458,10 +451,7 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
             className="rounded-3xl border p-5"
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
-            <h2 className="text-base font-bold">Tambah gerai baru</h2>
-            <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-              Siap untuk pengembangan hingga 20+ gerai BRILink.
-            </p>
+            <h2 className="text-base font-bold">Tambah gerai</h2>
             {oError && (
               <div
                 role="alert"
@@ -605,10 +595,7 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
             className="rounded-3xl border p-5"
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
-            <h2 className="text-base font-bold">Buat akun pegawai baru</h2>
-            <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-              Pegawai masuk dengan Kode ID dan PIN 6 digit angka.
-            </p>
+            <h2 className="text-base font-bold">Tambah akun</h2>
             {uError && (
               <div
                 role="alert"
@@ -845,10 +832,7 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
             className="rounded-3xl border p-5"
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
-            <h2 className="text-base font-bold">Tambah produk layanan</h2>
-            <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-              Atur arah arus uang fisik laci (masuk vs keluar) agar perhitungan kas harian akurat.
-            </p>
+            <h2 className="text-base font-bold">Tambah produk</h2>
             {pError && (
               <div
                 role="alert"
@@ -1055,7 +1039,7 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id={`${baseId}-cap-audit`} className="text-sm font-bold">
-              Jejak audit sistem ({auditLogs?.meta.total.toLocaleString("id-ID") ?? 0} catatan permanen)
+              Log audit ({auditLogs?.meta.total.toLocaleString("id-ID") ?? 0})
             </h2>
             <select
               aria-label="Filter entitas audit log"

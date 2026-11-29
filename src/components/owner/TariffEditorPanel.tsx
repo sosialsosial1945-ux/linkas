@@ -22,18 +22,18 @@ interface TariffEditorPanelProps {
 const MODE_OPTIONS: { value: CalcMode; label: string; desc: string }[] = [
   {
     value: "FLAT_TIER",
-    label: "Admin Bulat per Rentang",
-    desc: "Biaya admin tetap per rentang nominal (contoh: Rp5.000).",
+    label: "Admin Bulat",
+    desc: "Biaya tetap per rentang nominal.",
   },
   {
     value: "PERCENTAGE",
-    label: "Persentase + Pembulatan",
-    desc: "Persentase dari nominal pokok (basis point integer) dengan batas minimum.",
+    label: "Persentase (%)",
+    desc: "Persentase nominal + min & pembulatan.",
   },
   {
     value: "SELL_MINUS_COST",
     label: "Harga Jual − Modal",
-    desc: "Margin bawaan untuk produk pulsa, token, atau voucher.",
+    desc: "Margin untuk pulsa, token, atau voucher.",
   },
 ];
 
@@ -330,11 +330,8 @@ export function TariffEditorPanel({ outlets, products, onNotify }: TariffEditorP
       >
         <div className="flex items-center gap-2">
           <Calculator className="h-4 w-4" style={{ color: "var(--accent-primary)" }} aria-hidden="true" />
-          <h2 className="text-base font-bold">Simulasi hitung tarif otomatis</h2>
+          <h2 className="text-base font-bold">Simulasi tarif</h2>
         </div>
-        <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-          Uji hasil perhitungan keuntungan 3 mode (prioritas tarif khusus gerai di atas tarif global).
-        </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4">
           <div>
@@ -424,10 +421,7 @@ export function TariffEditorPanel({ outlets, products, onNotify }: TariffEditorP
           className="rounded-3xl border p-5"
           style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
         >
-          <h2 className="text-base font-bold">Tambah aturan tarif baru</h2>
-          <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-            Rentang nominal untuk produk dan gerai yang sama tidak boleh saling tumpang tindih.
-          </p>
+          <h2 className="text-base font-bold">Tambah tarif</h2>
 
           {formError && (
             <div

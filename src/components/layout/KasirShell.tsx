@@ -172,7 +172,7 @@ export function KasirShell({ children }: KasirShellProps) {
       <ConfirmDialog
         open={logoutOpen}
         title="Keluar dari LinKas?"
-        description="Sesi Anda di perangkat ini akan diakhiri. Anda perlu memasukkan kode pengguna dan PIN saat masuk lagi."
+        description="Sesi Anda di perangkat ini akan diakhiri."
         confirmLabel="Keluar"
         destructive
         busy={loggingOut}

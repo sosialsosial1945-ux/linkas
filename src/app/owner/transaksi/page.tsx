@@ -290,21 +290,21 @@ function OwnerTransaksiInner() {
   return (
     <div className="space-y-5">
       {/* Header & Tombol Ekspor CSV */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Audit & detail transaksi · {activeOutletLabel}
-          </p>
-          <h1 className="mt-0.5 text-2xl font-bold leading-tight">
-            Daftar transaksi seluruh gerai
-          </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h1 className="text-2xl font-bold leading-tight">Transaksi</h1>
+          {outletId && (
+            <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+              · {activeOutletLabel}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={loadTransactions}
-            aria-label="Muat ulang daftar transaksi"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border"
+            aria-label="Muat ulang transaksi"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-subtle)",
@@ -317,10 +317,10 @@ function OwnerTransaksiInner() {
             type="button"
             disabled={exporting}
             onClick={handleExportCsv}
-            className="lk-btn-primary min-h-[44px] px-4 text-sm"
+            className="lk-btn-primary min-h-[40px] px-3.5 text-xs"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            <span>{exporting ? "Menyiapkan CSV…" : "Unduh CSV"}</span>
+            <span>{exporting ? "Menyiapkan…" : "Unduh CSV"}</span>
           </button>
         </div>
       </div>
@@ -345,7 +345,7 @@ function OwnerTransaksiInner() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Cari nomor transaksi, referensi EDC, produk, atau catatan…"
+              placeholder="Cari no. transaksi, referensi, atau produk…"
               aria-label="Cari transaksi"
               className="lk-input lk-input-search min-h-[44px] py-2 text-sm"
             />
@@ -537,7 +537,7 @@ function OwnerTransaksiInner() {
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
             <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-              Transaksi aktif
+              Trx aktif
             </p>
             <p className="tabular-rupiah mt-1 text-lg font-bold">
               {summary.count.toLocaleString("id-ID")}
@@ -548,7 +548,7 @@ function OwnerTransaksiInner() {
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
             <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-              Total perputaran
+              Omzet
             </p>
             <p className="tabular-rupiah mt-1 text-base font-bold">
               {formatRupiah(summary.totalAmount)}
@@ -559,7 +559,7 @@ function OwnerTransaksiInner() {
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
             <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-              Total tunai aktif
+              Tunai
             </p>
             <p className="tabular-rupiah mt-1 text-base font-bold">
               {formatRupiah(summary.totalCash)}
@@ -570,7 +570,7 @@ function OwnerTransaksiInner() {
             style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
           >
             <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-              Keuntungan aktif
+              Laba
             </p>
             <p className="tabular-rupiah mt-1 text-base font-bold" style={{ color: "var(--accent-primary)" }}>
               {formatRupiah(summary.totalProfit)}
@@ -594,7 +594,7 @@ function OwnerTransaksiInner() {
               }}
             >
               <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Ditahan batal</span>
+              <span>Ditahan</span>
             </p>
             <p
               className="tabular-rupiah mt-1 text-sm font-bold"
@@ -641,14 +641,9 @@ function OwnerTransaksiInner() {
         </div>
       ) : (
         <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id={tableCaptionId} className="text-sm font-bold">
-              Hasil pencarian ({result.meta.total.toLocaleString("id-ID")} transaksi)
-            </h2>
-            <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-              Ketuk baris untuk membuka rincian audit
-            </span>
-          </div>
+          <h2 id={tableCaptionId} className="text-sm font-bold">
+            {result.meta.total.toLocaleString("id-ID")} transaksi
+          </h2>
 
           <div
             tabIndex={0}

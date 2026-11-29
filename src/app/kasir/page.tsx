@@ -119,7 +119,7 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
       {ledger.pendingVoidCount > 0 && (
         <Link
           href="/kasir/riwayat?status=PENDING_VOID"
-          className="flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm transition-opacity hover:opacity-95"
+          className="flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs transition-opacity hover:opacity-95"
           style={{
             backgroundColor: "var(--status-warning-soft)",
             borderColor: "color-mix(in srgb, var(--status-warning) 35%, transparent)",
@@ -127,9 +127,8 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
           }}
         >
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p className="leading-snug font-medium">
-            {ledger.pendingVoidCount} transaksi ({formatRupiah(ledger.pendingVoidHeldAmount)}) sedang
-            ditahan menunggu persetujuan Owner.
+          <p className="leading-snug font-semibold">
+            {ledger.pendingVoidCount} transaksi ({formatRupiah(ledger.pendingVoidHeldAmount)}) ditahan — menunggu Owner.
           </p>
         </Link>
       )}
@@ -142,14 +141,14 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-              Ringkasan hari ini · {formatWibDate(`${summary.businessDate}T12:00:00+07:00`)}
+              {formatWibDate(`${summary.businessDate}T12:00:00+07:00`)}
             </p>
-            <h1 className="mt-1 text-xl font-bold leading-snug">{summary.outletName}</h1>
+            <h1 className="mt-0.5 text-xl font-bold leading-snug">{summary.outletName}</h1>
           </div>
           <button
             type="button"
             onClick={loadData}
-            aria-label="Segarkan ringkasan hari ini"
+            aria-label="Segarkan ringkasan"
             className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
             style={{
               backgroundColor: "var(--bg-elevated)",
@@ -167,7 +166,7 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
             style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
           >
             <p className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-              Arus uang fisik laci
+              Kas fisik
             </p>
             <p className="tabular-rupiah mt-1 text-lg font-bold">
               {ledger.physicalCashNetDelta > 0 ? "+" : ""}
@@ -190,11 +189,11 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
             style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
           >
             <p className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-              Total non-tunai
+              Non-tunai
             </p>
             <p className="tabular-rupiah mt-1 text-lg font-bold">{formatRupiah(totalNonCash)}</p>
             <p className="mt-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
-              {ledger.postedCount} transaksi aktif · Laba {formatRupiah(ledger.grossProfit)}
+              {ledger.postedCount} trx · Laba {formatRupiah(ledger.grossProfit)}
             </p>
           </div>
         </div>
@@ -211,9 +210,7 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
           >
             <span className="inline-flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {summary.openReceivableCount} catatan uang belum kembali
-              </span>
+              <span>{summary.openReceivableCount} piutang aktif</span>
             </span>
             <span className="tabular-rupiah font-bold">
               {formatRupiah(summary.openReceivableRemaining)}
@@ -222,7 +219,7 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
         )}
       </section>
 
-      {/* Tombol Cepat "Sama Seperti Tadi" (US-003) */}
+      {/* Tombol Cepat Ulangi Terakhir (US-003) */}
       {repeatTpl && (
         <Link
           href={`/kasir/transaksi-baru?productId=${repeatTpl.productId}&channel=${repeatTpl.channel}&paymentMethod=${repeatTpl.paymentMethod}`}
@@ -236,7 +233,7 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
           <div className="flex min-w-0 items-center gap-3">
             <Repeat2 className="h-5 w-5 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight">Sama Seperti Tadi</p>
+              <p className="text-sm font-bold leading-tight">Ulangi Terakhir</p>
               <p className="truncate text-xs opacity-90">
                 {repeatTpl.productName} · {repeatTpl.channel.replace("_", " ")} ·{" "}
                 {repeatTpl.paymentMethod.replace("_", " ")}
@@ -250,14 +247,14 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
       {/* Grid Produk Favorit (2 Kolom Mobile, Touch Target >= 72px) */}
       <section>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold">Catat transaksi cepat</h2>
+          <h2 className="text-base font-bold">Transaksi cepat</h2>
           <button
             type="button"
             onClick={() => setShowAllProducts((v) => !v)}
             className="text-xs font-semibold underline-offset-2 hover:underline"
             style={{ color: "var(--accent-primary)" }}
           >
-            {showAllProducts ? "Lihat Favorit" : `Semua Produk (${products.length})`}
+            {showAllProducts ? "Favorit" : `Semua (${products.length})`}
           </button>
         </div>
 
@@ -272,9 +269,9 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari produk BRILink, PPOB, atau pulsa…"
+              placeholder="Cari produk…"
               aria-label="Cari produk"
-              className="lk-input pl-10"
+              className="lk-input lk-input-search"
             />
           </div>
         )}
@@ -284,7 +281,7 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
             <Link
               key={product.id}
               href={`/kasir/transaksi-baru?productId=${product.id}`}
-              className="flex min-h-[76px] flex-col justify-between rounded-2xl border p-3.5 transition-colors hover:border-[var(--accent-primary)]"
+              className="flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 transition-colors hover:border-[var(--accent-primary)]"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
@@ -304,7 +301,7 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
                 />
               </div>
               <p className="mt-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {product.cashFlowDirection === "OUTFLOW" ? "Tunai keluar laci" : "Masuk kas / non-tunai"}
+                {product.cashFlowDirection === "OUTFLOW" ? "Kas keluar" : "Kas masuk"}
               </p>
             </Link>
           ))}
@@ -328,9 +325,9 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
               />
             </div>
             <div>
-              <p className="text-sm font-semibold">Belum ada transaksi hari ini</p>
-              <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                Ketuk salah satu produk favorit di atas untuk mencatat transaksi pertama Anda.
+              <p className="text-sm font-semibold">Belum ada transaksi</p>
+              <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+                Pilih produk di atas untuk mulai mencatat.
               </p>
             </div>
           </div>

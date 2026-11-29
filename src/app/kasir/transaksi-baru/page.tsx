@@ -34,10 +34,10 @@ const CHANNELS: { value: TxChannel; label: string }[] = [
 ];
 
 const PAYMENT_METHODS: { value: PaymentMethod; label: string; hint: string }[] = [
-  { value: "CASH", label: "Tunai (Cash)", hint: "Uang fisik laci" },
-  { value: "TRANSFER", label: "Transfer", hint: "Mutasi rekening" },
+  { value: "CASH", label: "Tunai", hint: "Laci kas" },
+  { value: "TRANSFER", label: "Transfer", hint: "Rekening" },
   { value: "QRIS", label: "QRIS", hint: "Scan QR" },
-  { value: "DEBIT_EDC", label: "Debit EDC", hint: "Gesek kartu" },
+  { value: "DEBIT_EDC", label: "Debit EDC", hint: "Kartu EDC" },
 ];
 
 const QUICK_AMOUNTS = [
@@ -293,7 +293,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Beranda</span>
         </Link>
-        <h1 className="text-lg font-bold">Catat transaksi baru</h1>
+        <h1 className="text-lg font-bold">Transaksi baru</h1>
       </div>
 
       {/* Baca Struk Otomatis (Foto EDC / Teks BRILink Mobile) */}
@@ -322,7 +322,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
         >
           <div>
             <label htmlFor="tx-product" className="mb-1.5 block text-xs font-semibold">
-              Jenis layanan / produk
+              Produk
             </label>
             <select
               key={products.length > 0 ? "loaded" : "empty"}
@@ -343,7 +343,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
           </div>
 
           <div>
-            <p className="mb-1.5 text-xs font-semibold">Kanal transaksi</p>
+            <p className="mb-1.5 text-xs font-semibold">Kanal</p>
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Kanal transaksi">
               {CHANNELS.map((c) => {
                 const active = channel === c.value;
@@ -376,7 +376,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
         >
           <div>
             <label htmlFor="tx-principal" className="block text-xs font-semibold">
-              Nominal pokok transaksi
+              Nominal
             </label>
             <div className="mt-1.5 flex items-center gap-2 rounded-2xl border-2 px-3.5 py-2.5" style={{ borderColor: "var(--accent-primary)", backgroundColor: "var(--bg-elevated)" }}>
               <span className="tabular-rupiah text-xl font-bold" style={{ color: "var(--text-muted)" }}>
@@ -443,7 +443,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
           >
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="tx-profit" className="text-xs font-semibold">
-                Keuntungan / biaya admin
+                Biaya admin
               </label>
               <span
                 className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
@@ -487,7 +487,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
             </div>
             {profitOverridden && (
               <p className="mt-1.5 text-[11px]" style={{ color: "var(--status-warning)" }}>
-                Keuntungan diubah manual dari tarif bawaan dan akan tercatat di log audit.
+                Tarif manual (tercatat di audit).
               </p>
             )}
           </div>
@@ -498,7 +498,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
           className="rounded-3xl border p-4"
           style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
         >
-          <legend className="px-1 text-xs font-semibold">Metode pembayaran</legend>
+          <legend className="px-1 text-xs font-semibold">Pembayaran</legend>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {PAYMENT_METHODS.map((m) => (
               <label key={m.value} className="lk-radio-tile">
@@ -527,25 +527,22 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
           style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
         >
           <div>
-            <label htmlFor="tx-ref" className="block text-xs font-semibold">
-              No. referensi struk (opsional)
+            <label htmlFor="tx-ref" className="mb-1.5 block text-xs font-semibold">
+              No. referensi (opsional)
             </label>
-            <p className="mt-0.5 mb-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
-              Jangan tulis nomor rekening penuh; cukup 4 digit terakhir jika perlu.
-            </p>
             <input
               id="tx-ref"
               type="text"
               maxLength={40}
               value={referenceNo}
               onChange={(e) => setReferenceNo(e.target.value)}
-              placeholder="Contoh: REF8821 atau **4912"
+              placeholder="REF8821 atau 4 digit terakhir"
               className="lk-input"
             />
           </div>
           <div>
             <label htmlFor="tx-note" className="mb-1.5 block text-xs font-semibold">
-              Catatan singkat (opsional)
+              Catatan (opsional)
             </label>
             <input
               id="tx-note"
@@ -553,7 +550,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
               maxLength={200}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Contoh: Transfer ke BRI atas nama keluarga"
+              placeholder="Nama atau keterangan singkat"
               className="lk-input"
             />
           </div>
@@ -565,14 +562,12 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
           style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-strong)" }}
         >
           <div className="flex items-baseline justify-between gap-2 text-sm">
-            <span style={{ color: "var(--text-secondary)" }}>Total transaksi</span>
+            <span style={{ color: "var(--text-secondary)" }}>Total</span>
             <span className="tabular-rupiah text-xl font-bold">{formatRupiah(totalAmount)}</span>
           </div>
           <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
-            Nominal {formatRupiah(principal)} + Keuntungan {formatRupiah(profitAmount)}
-            {selectedProduct?.cashFlowDirection === "OUTFLOW"
-              ? " · Uang pokok keluar dari laci tunai."
-              : "."}
+            {formatRupiah(principal)} + admin {formatRupiah(profitAmount)}
+            {selectedProduct?.cashFlowDirection === "OUTFLOW" ? " · kas keluar" : ""}
           </p>
 
           <div className="mt-4 flex gap-2.5">
@@ -585,7 +580,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
             </button>
             <button type="submit" disabled={submitting} className="lk-btn-primary flex-1">
               <Check className="h-4 w-4" aria-hidden="true" />
-              <span>{submitting ? "Menyimpan transaksi…" : "Simpan Transaksi"}</span>
+              <span>{submitting ? "Menyimpan…" : "Simpan Transaksi"}</span>
             </button>
           </div>
         </section>
@@ -594,8 +589,8 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
       <ConfirmDialog
         open={softDupOpen}
         title="Catat transaksi serupa?"
-        description="Transaksi serupa baru saja dicatat kurang dari 30 detik lalu. Lanjutkan pencatatan?"
-        confirmLabel="Lanjutkan Simpan"
+        description="Transaksi serupa baru saja dicatat kurang dari 30 detik lalu. Lanjutkan?"
+        confirmLabel="Lanjutkan"
         cancelLabel="Batal"
         busy={submitting}
         onConfirm={() => {
@@ -607,7 +602,7 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
 
       <WhatsAppReceiptDialog
         tx={savedReceiptTx}
-        title="Transaksi berhasil dicatat"
+        title="Transaksi tersimpan"
         closeLabel="Catat Lagi"
         onClose={() => setSavedReceiptTx(null)}
       />

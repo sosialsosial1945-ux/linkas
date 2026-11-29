@@ -13,7 +13,7 @@ interface ReceiptScannerCardProps {
 const DEMO_RECEIPTS = [
   {
     id: "edc-tarik",
-    label: "Contoh Struk EDC (Tarik Tunai Rp500.000)",
+    label: "Struk EDC · Rp500rb",
     rawText: [
       "BRI LINK MINI ATM EDC",
       "TID: 10293844  MID: 00001928374",
@@ -27,7 +27,7 @@ const DEMO_RECEIPTS = [
   },
   {
     id: "mobile-transfer",
-    label: "Contoh Struk Mobile (Transfer Rp1.500.000)",
+    label: "Mobile · Rp1,5jt",
     rawText: [
       "BRILink Mobile",
       "Transaksi Berhasil",
@@ -141,23 +141,16 @@ export function ReceiptScannerCard({ onParsed }: ReceiptScannerCardProps) {
   return (
     <section
       aria-label="Pembaca struk EDC atau BRILink Mobile"
-      className="space-y-3 rounded-3xl border p-4"
+      className="space-y-2.5 rounded-3xl border p-4"
       style={{
         backgroundColor: "var(--bg-surface)",
         borderColor: "var(--border-subtle)",
       }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="flex items-center gap-1.5 text-sm font-bold">
-            <Sparkles className="h-4 w-4" style={{ color: "var(--accent-warm)" }} aria-hidden="true" />
-            <span>Isi otomatis dari struk EDC / Mobile</span>
-          </p>
-          <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-            Foto struk mesin EDC atau tempel teks bukti transaksi untuk mengisi form secara otomatis.
-          </p>
-        </div>
-      </div>
+      <p className="flex items-center gap-1.5 text-xs font-bold">
+        <Sparkles className="h-3.5 w-3.5" style={{ color: "var(--accent-warm)" }} aria-hidden="true" />
+        <span>Baca struk otomatis</span>
+      </p>
 
       <input
         ref={fileInputRef}
@@ -166,36 +159,36 @@ export function ReceiptScannerCard({ onParsed }: ReceiptScannerCardProps) {
         capture="environment"
         onChange={handleFileChange}
         className="hidden"
-        aria-label="Unggah atau foto struk transaksi"
+        aria-label="Foto atau pilih struk transaksi"
       />
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           disabled={busy}
           onClick={() => fileInputRef.current?.click()}
-          className="lk-btn-secondary min-h-[44px] w-full text-xs"
+          className="lk-btn-secondary min-h-[42px] w-full px-3 text-xs"
         >
           {busy ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Camera className="h-4 w-4" aria-hidden="true" />
           )}
-          <span>{busy ? "Membaca struk…" : "Foto / Pilih Struk"}</span>
+          <span>{busy ? "Membaca…" : "Foto Struk"}</span>
         </button>
 
         <button
           type="button"
           disabled={busy}
           onClick={() => setTextModeOpen((v) => !v)}
-          className="lk-btn-secondary min-h-[44px] w-full text-xs"
+          className="lk-btn-secondary min-h-[42px] w-full px-3 text-xs"
           style={{
             borderColor: textModeOpen ? "var(--accent-primary)" : undefined,
             color: textModeOpen ? "var(--accent-primary)" : undefined,
           }}
         >
           <FileText className="h-4 w-4" aria-hidden="true" />
-          <span>{textModeOpen ? "Tutup Teks Struk" : "Tempel Teks / Contoh Struk"}</span>
+          <span>{textModeOpen ? "Tutup Teks" : "Teks / Contoh"}</span>
         </button>
       </div>
 
@@ -207,10 +200,10 @@ export function ReceiptScannerCard({ onParsed }: ReceiptScannerCardProps) {
             borderColor: "var(--border-subtle)",
           }}
         >
-          <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-            Contoh struk demo siap uji (1 ketuk):
-          </p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
+              Contoh:
+            </span>
             {DEMO_RECEIPTS.map((sample) => (
               <button
                 key={sample.id}
@@ -220,7 +213,7 @@ export function ReceiptScannerCard({ onParsed }: ReceiptScannerCardProps) {
                   setRawText(sample.rawText);
                   void callParseApi({ rawText: sample.rawText });
                 }}
-                className="min-h-[36px] rounded-xl border px-2.5 text-left text-[11px] font-semibold transition-colors"
+                className="min-h-[32px] rounded-xl border px-2.5 text-left text-[11px] font-semibold transition-colors"
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-strong)",
@@ -236,17 +229,17 @@ export function ReceiptScannerCard({ onParsed }: ReceiptScannerCardProps) {
             rows={4}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
-            placeholder="Atau tempel teks bukti transaksi dari BRILink Mobile / struk di sini…"
+            placeholder="Tempel teks struk di sini…"
             aria-label="Teks struk transaksi"
-            className="lk-input min-h-[90px] font-mono text-xs"
+            className="lk-input min-h-[84px] font-mono text-xs"
           />
           <button
             type="button"
             disabled={busy}
             onClick={handleParseText}
-            className="lk-btn-primary min-h-[42px] w-full text-xs"
+            className="lk-btn-primary min-h-[40px] w-full text-xs"
           >
-            {busy ? "Membaca teks struk…" : "Baca Teks Struk"}
+            {busy ? "Membaca…" : "Baca Struk"}
           </button>
         </div>
       )}
@@ -267,7 +260,7 @@ export function ReceiptScannerCard({ onParsed }: ReceiptScannerCardProps) {
 
       {lastResult && (
         <div
-          className="rounded-2xl border px-3.5 py-2.5 text-xs leading-relaxed"
+          className="rounded-2xl border px-3.5 py-2.5 text-xs leading-snug"
           style={{
             backgroundColor: lastResult.warning
               ? "var(--status-warning-soft)"
@@ -281,15 +274,12 @@ export function ReceiptScannerCard({ onParsed }: ReceiptScannerCardProps) {
           {lastResult.warning ? (
             <p>{lastResult.warning}</p>
           ) : (
-            <p className="flex items-start gap-2 font-medium">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p className="flex items-center gap-2 font-medium">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                Struk terbaca ({lastResult.source === "GEMINI_VISION" ? "AI Vision" : "Otomatis"}):{" "}
-                <strong>{lastResult.matchedProductName ?? "Layanan terdeteksi"}</strong>
-                {lastResult.principalAmount
-                  ? ` · ${formatRupiah(lastResult.principalAmount)}`
-                  : ""}
-                . Periksa kembali angka di bawah sebelum menyimpan.
+                Terbaca ({lastResult.source === "GEMINI_VISION" ? "AI Vision" : "Otomatis"}):{" "}
+                <strong>{lastResult.matchedProductName ?? "Layanan"}</strong>
+                {lastResult.principalAmount ? ` · ${formatRupiah(lastResult.principalAmount)}` : ""}
               </span>
             </p>
           )}

@@ -20,7 +20,7 @@ interface WhatsAppReceiptDialogProps {
  */
 export function WhatsAppReceiptDialog({
   tx,
-  title = "Bukti transaksi digital",
+  title = "Bukti transaksi",
   closeLabel = "Tutup",
   onClose,
 }: WhatsAppReceiptDialogProps) {
@@ -125,16 +125,16 @@ export function WhatsAppReceiptDialog({
               <span className="text-right font-semibold">{tx.productName}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span style={{ color: "var(--text-muted)" }}>Nominal pokok</span>
+              <span style={{ color: "var(--text-muted)" }}>Nominal</span>
               <span className="tabular-rupiah">{formatRupiah(tx.principalAmount)}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span style={{ color: "var(--text-muted)" }}>Biaya admin</span>
+              <span style={{ color: "var(--text-muted)" }}>Admin</span>
               <span className="tabular-rupiah">{formatRupiah(tx.profitAmount)}</span>
             </div>
             {tx.referenceNo && (
               <div className="flex justify-between gap-2">
-                <span style={{ color: "var(--text-muted)" }}>No. referensi</span>
+                <span style={{ color: "var(--text-muted)" }}>Referensi</span>
                 <span className="tabular-rupiah font-medium">{tx.referenceNo}</span>
               </div>
             )}
@@ -142,7 +142,7 @@ export function WhatsAppReceiptDialog({
               className="flex justify-between gap-2 border-t pt-2 text-sm font-bold"
               style={{ borderColor: "var(--border-subtle)" }}
             >
-              <span>Total transaksi</span>
+              <span>Total</span>
               <span className="tabular-rupiah" style={{ color: "var(--accent-primary)" }}>
                 {formatRupiah(tx.totalAmount)}
               </span>
@@ -152,7 +152,7 @@ export function WhatsAppReceiptDialog({
           {/* Input Nomor WA Pelanggan (ephemeral — tidak disimpan ke server) */}
           <div className="mt-4">
             <label htmlFor="wa-customer-phone" className="mb-1 block text-xs font-semibold">
-              Nomor WhatsApp pelanggan (opsional)
+              No. WhatsApp (opsional)
             </label>
             <input
               id="wa-customer-phone"
@@ -160,11 +160,11 @@ export function WhatsAppReceiptDialog({
               inputMode="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="Contoh: 081234567890 (kosongkan untuk pilih kontak)"
+              placeholder="081234567890"
               className="lk-input tabular-rupiah min-h-[44px] py-2 text-sm"
             />
             <p className="mt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
-              Nomor tidak disimpan ke server sesuai kebijakan privasi internal LinKas.
+              Hanya di perangkat ini, tidak disimpan ke server.
             </p>
           </div>
 
@@ -177,7 +177,7 @@ export function WhatsAppReceiptDialog({
               className="lk-btn-primary w-full"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>Kirim Struk ke WhatsApp</span>
+              <span>Kirim WhatsApp</span>
             </a>
 
             <div className="grid grid-cols-2 gap-2">

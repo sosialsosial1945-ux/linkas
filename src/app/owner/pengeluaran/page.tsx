@@ -41,9 +41,9 @@ const EXPENSE_CATEGORIES = [
 ] as const;
 
 const RECEIVABLE_TYPES: { value: ReceivableType; label: string; hint: string }[] = [
-  { value: "KASBON", label: "Kasbon", hint: "Pelanggan bayar menyusul" },
-  { value: "SALAH_TF", label: "Salah TF", hint: "Salah kirim rekening" },
-  { value: "DANA_TALANGAN", label: "Dana Talangan", hint: "Talangan sementara" },
+  { value: "KASBON", label: "Kasbon", hint: "Bayar menyusul" },
+  { value: "SALAH_TF", label: "Salah TF", hint: "Salah rekening" },
+  { value: "DANA_TALANGAN", label: "Talangan", hint: "Dana sementara" },
 ];
 
 function wibYmdOffset(daysBack: number): string {
@@ -461,21 +461,14 @@ function OwnerPengeluaranInner() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-            Biaya operasional, laporan laba bersih & piutang
-          </p>
-          <h1 className="mt-0.5 text-2xl font-bold leading-tight">
-            Pengeluaran, P&amp;L &amp; uang belum kembali
-          </h1>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold leading-tight">Pengeluaran &amp; Piutang</h1>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={loadData}
             aria-label="Muat ulang data"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
             style={{
               backgroundColor: "var(--bg-surface)",
               borderColor: "var(--border-subtle)",
@@ -489,10 +482,10 @@ function OwnerPengeluaranInner() {
               type="button"
               disabled={exporting}
               onClick={handleExportPnl}
-              className="lk-btn-primary min-h-[44px] px-4 text-sm"
+              className="lk-btn-primary min-h-[40px] px-3.5 text-xs"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>{exporting ? "Menyiapkan CSV…" : "Unduh P&L CSV"}</span>
+              <span>{exporting ? "Menyiapkan…" : "Unduh P&L CSV"}</span>
             </button>
           )}
         </div>
@@ -511,7 +504,7 @@ function OwnerPengeluaranInner() {
           onClick={() => setTab("pengeluaran")}
           className="lk-tab"
         >
-          Pengeluaran &amp; Laba Bersih
+          Pengeluaran &amp; Laba
         </button>
         <button
           id={tabRecId}
@@ -524,7 +517,7 @@ function OwnerPengeluaranInner() {
           onClick={() => setTab("piutang")}
           className="lk-tab inline-flex items-center gap-2"
         >
-          <span>Uang Belum Kembali</span>
+          <span>Piutang</span>
           {openRecCount > 0 && (
             <span
               className="tabular-rupiah rounded-full px-2 py-0.5 text-[11px] font-bold text-white"
@@ -547,7 +540,7 @@ function OwnerPengeluaranInner() {
                 style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
               >
                 <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                  Keuntungan kotor
+                  Laba kotor
                 </p>
                 <p className="tabular-rupiah mt-1 text-base font-bold">
                   {formatRupiah(dashboard.kpi.grossProfit)}
@@ -558,7 +551,7 @@ function OwnerPengeluaranInner() {
                 style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
               >
                 <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                  Pengeluaran gerai
+                  Biaya gerai
                 </p>
                 <p className="tabular-rupiah mt-1 text-base font-bold">
                   {formatRupiah(dashboard.kpi.outletExpense)}
@@ -569,7 +562,7 @@ function OwnerPengeluaranInner() {
                 style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
               >
                 <p className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>
-                  Pengeluaran pusat
+                  Biaya pusat
                 </p>
                 <p className="tabular-rupiah mt-1 text-base font-bold">
                   {formatRupiah(dashboard.kpi.centralExpense)}
@@ -583,7 +576,7 @@ function OwnerPengeluaranInner() {
                 }}
               >
                 <p className="text-[11px] font-semibold" style={{ color: "var(--accent-primary)" }}>
-                  Keuntungan bersih usaha
+                  Laba bersih
                 </p>
                 <p className="tabular-rupiah mt-1 text-base font-bold" style={{ color: "var(--accent-primary)" }}>
                   {formatRupiah(dashboard.kpi.netBusinessProfit)}
@@ -598,10 +591,7 @@ function OwnerPengeluaranInner() {
               className="rounded-3xl border p-5"
               style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
             >
-              <h2 className="text-base font-bold">Catat pengeluaran baru</h2>
-              <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                Owner dapat mencatat biaya untuk gerai tertentu atau pengeluaran pusat.
-              </p>
+              <h2 className="text-base font-bold">Tambah pengeluaran</h2>
 
               {expError && (
                 <div
@@ -912,7 +902,7 @@ function OwnerPengeluaranInner() {
           >
             <div>
               <p className="text-xs font-semibold" style={{ color: "var(--accent-warm)" }}>
-                Total uang belum kembali aktif (lintas gerai)
+                Total piutang aktif
               </p>
               <p className="tabular-rupiah mt-1 text-2xl font-bold" style={{ color: "var(--accent-warm)" }}>
                 {formatRupiah(receivables?.summary.totalOutstanding ?? 0)}
@@ -920,7 +910,7 @@ function OwnerPengeluaranInner() {
             </div>
             <p className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
               {receivables?.summary.openCount ?? 0} belum lunas ·{" "}
-              {receivables?.summary.partialCount ?? 0} terbayar sebagian
+              {receivables?.summary.partialCount ?? 0} sebagian
             </p>
           </div>
 
@@ -930,10 +920,7 @@ function OwnerPengeluaranInner() {
               className="rounded-3xl border p-5"
               style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
             >
-              <h2 className="text-base font-bold">Catat uang belum kembali</h2>
-              <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                Catat kasbon pelanggan, salah kirim transfer, atau dana talangan per gerai.
-              </p>
+              <h2 className="text-base font-bold">Catat piutang</h2>
 
               {recError && (
                 <div

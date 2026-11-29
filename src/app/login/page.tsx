@@ -10,7 +10,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  ShieldCheck,
   Store,
   UserCheck,
 } from "lucide-react";
@@ -148,15 +147,15 @@ export default function LoginPage() {
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div className="mb-6 flex items-center justify-between gap-4">
+        <div className="mb-5 flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold leading-tight">Masuk ke LinKas</h1>
-            <p className="mt-1.5 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Masukkan kode pengguna dan PIN atau kata sandi Anda.
+            <h1 className="text-2xl font-bold leading-tight">Masuk</h1>
+            <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+              Owner &amp; pegawai gerai
             </p>
           </div>
           <div
-            className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border"
+            className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border"
             style={{
               backgroundColor: "var(--bg-mascot-frame)",
               borderColor: "var(--border-subtle)",
@@ -164,9 +163,9 @@ export default function LoginPage() {
           >
             <Image
               src="/illustrations/verifikasi-pin.webp"
-              alt="Ilustrasi verifikasi keamanan LinKas"
-              width={64}
-              height={64}
+              alt="Verifikasi keamanan LinKas"
+              width={56}
+              height={56}
               className="h-full w-full object-cover"
               priority
             />
@@ -176,7 +175,7 @@ export default function LoginPage() {
         {errorMessage && (
           <div
             role="alert"
-            className="mb-5 flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-sm leading-snug"
+            className="mb-4 flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-sm leading-snug"
             style={{
               backgroundColor: "var(--status-danger-soft)",
               borderColor: "color-mix(in srgb, var(--status-danger) 30%, transparent)",
@@ -190,16 +189,9 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="user-code" className="block text-sm font-semibold">
-              Kode pengguna
+            <label htmlFor="user-code" className="mb-1.5 block text-xs font-semibold">
+              ID Pengguna
             </label>
-            <p
-              id="user-code-hint"
-              className="mt-0.5 mb-1.5 text-xs"
-              style={{ color: "var(--text-muted)" }}
-            >
-              Contoh: PEG-G1-01 untuk pegawai atau OWN-01 untuk Owner.
-            </p>
             <input
               id="user-code"
               name="username"
@@ -212,8 +204,7 @@ export default function LoginPage() {
               autoCorrect="off"
               autoCapitalize="characters"
               enterKeyHint="next"
-              aria-describedby="user-code-hint"
-              placeholder="PEG-G1-01"
+              placeholder="PEG-G1-01 atau OWN-01"
               value={userCode}
               onChange={(e) => setUserCode(e.target.value)}
               className="lk-input tabular-rupiah uppercase"
@@ -221,9 +212,9 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="current-password" className="block text-sm font-semibold">
-                {isPinMode ? "PIN 6 digit" : "PIN atau kata sandi"}
+            <div className="mb-1.5 flex items-center justify-between">
+              <label htmlFor="current-password" className="block text-xs font-semibold">
+                {isPinMode ? "PIN 6 digit" : "PIN / Kata sandi"}
               </label>
               <button
                 type="button"
@@ -231,18 +222,9 @@ export default function LoginPage() {
                 className="text-xs font-medium underline-offset-2 hover:underline"
                 style={{ color: "var(--text-secondary)" }}
               >
-                {isPinMode ? "Pakai huruf & angka" : "Keyboard angka PIN"}
+                {isPinMode ? "Huruf & angka" : "Mode PIN"}
               </button>
             </div>
-            <p
-              id="secret-hint"
-              className="mt-0.5 mb-1.5 text-xs"
-              style={{ color: "var(--text-muted)" }}
-            >
-              {isPinMode
-                ? "Masukkan 6 digit angka PIN dari Owner."
-                : "Pegawai memakai 6 digit PIN, Owner memakai kata sandi minimal 8 karakter."}
-            </p>
             <div className="relative">
               <input
                 id="current-password"
@@ -254,8 +236,7 @@ export default function LoginPage() {
                 inputMode={isPinMode ? "numeric" : "text"}
                 autoComplete="current-password"
                 enterKeyHint="done"
-                aria-describedby="secret-hint"
-                placeholder={isPinMode ? "••••••" : "Masukkan PIN atau kata sandi"}
+                placeholder={isPinMode ? "••••••" : "PIN atau kata sandi"}
                 value={secret}
                 onChange={(e) => setSecret(e.target.value)}
                 className="lk-input pr-12"
@@ -263,7 +244,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowSecret((prev) => !prev)}
-                aria-label={showSecret ? "Sembunyikan PIN atau kata sandi" : "Tampilkan PIN atau kata sandi"}
+                aria-label={showSecret ? "Sembunyikan sandi" : "Tampilkan sandi"}
                 aria-pressed={showSecret}
                 className="absolute top-1/2 right-2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg"
                 style={{ color: "var(--text-secondary)" }}
@@ -280,56 +261,36 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="lk-btn-primary mt-2 w-full"
+            className="lk-btn-primary mt-1 w-full"
           >
             <KeyRound className="h-4 w-4" aria-hidden="true" />
-            <span>{submitting ? "Memeriksa akun Anda…" : "Masuk"}</span>
+            <span>{submitting ? "Memeriksa…" : "Masuk"}</span>
           </button>
         </form>
 
-        <div
-          className="mt-5 flex items-start gap-2.5 rounded-2xl px-3.5 py-3 text-xs leading-relaxed"
-          style={{
-            backgroundColor: "var(--bg-elevated)",
-            color: "var(--text-secondary)",
-          }}
-        >
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--accent-primary)" }} aria-hidden="true" />
-          <p>
-            Lupa PIN atau kode pengguna Anda? Hubungi Owner untuk mereset akses akun gerai secara aman.
-          </p>
-        </div>
+        <p className="mt-4 text-center text-xs" style={{ color: "var(--text-muted)" }}>
+          Lupa PIN atau ID? Hubungi Owner.
+        </p>
       </section>
 
       {/* Tombol Demo Cepat gaya APIMA (otomatis aktif pada mode Demo PWA, nonaktif di produksi) */}
       {demoAccounts.length > 0 && (
         <section
           aria-label="Masuk cepat mode demo"
-          className="mt-4 rounded-3xl border p-4 sm:p-5"
+          className="mt-3.5 rounded-3xl border p-4"
           style={{
             backgroundColor: "var(--bg-surface)",
             borderColor: "var(--border-subtle)",
           }}
         >
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold">Demo cepat (1 ketuk)</h2>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                Pilih peran untuk langsung mencoba aplikasi dengan data contoh 6 gerai.
-              </p>
-            </div>
-            <span
-              className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-              style={{
-                backgroundColor: "var(--accent-warm-soft)",
-                color: "var(--accent-warm)",
-              }}
-            >
-              Mode Demo
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-bold">Masuk cepat</h2>
+            <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+              Demo 6 gerai
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {demoAccounts.map((acc) => {
               const isOwner = acc.role === "OWNER";
               const busy = demoBusyRole === acc.role;
@@ -339,7 +300,7 @@ export default function LoginPage() {
                   type="button"
                   disabled={submitting || demoBusyRole !== null}
                   onClick={() => handleDemoLogin(acc.role)}
-                  className="flex min-h-[56px] items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left transition-colors disabled:opacity-60"
+                  className="flex min-h-[54px] items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-colors disabled:opacity-60"
                   style={{
                     backgroundColor: isOwner ? "var(--accent-primary-soft)" : "var(--bg-elevated)",
                     borderColor: isOwner ? "var(--accent-primary)" : "var(--border-strong)",
@@ -347,27 +308,27 @@ export default function LoginPage() {
                   }}
                 >
                   <span
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                     style={{
                       backgroundColor: isOwner ? "var(--accent-primary)" : "var(--bg-surface)",
                       color: isOwner ? "#ffffff" : "var(--accent-primary)",
                     }}
                   >
                     {isOwner ? (
-                      <UserCheck className="h-5 w-5" aria-hidden="true" />
+                      <UserCheck className="h-4 w-4" aria-hidden="true" />
                     ) : (
-                      <Store className="h-5 w-5" aria-hidden="true" />
+                      <Store className="h-4 w-4" aria-hidden="true" />
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold leading-snug">
-                      {busy ? "Membuka portal…" : acc.label}
+                    <span className="block truncate text-sm font-bold leading-tight">
+                      {busy ? "Membuka…" : isOwner ? "Owner" : "Penjaga"}
                     </span>
                     <span
-                      className="block truncate text-[11px]"
+                      className="tabular-rupiah block truncate text-[11px]"
                       style={{ color: "var(--text-secondary)" }}
                     >
-                      {acc.userCode} · {isOwner ? "Portal Owner" : "BRILink Pasar Baru"}
+                      {acc.userCode}
                     </span>
                   </span>
                 </button>
@@ -384,17 +345,15 @@ export default function LoginPage() {
           className="lk-btn-secondary mt-3 w-full text-xs"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
-          <span>Pasang LinKas ke Layar Utama (PWA)</span>
+          <span>Pasang Aplikasi</span>
         </button>
       )}
 
       <footer className="mt-5 text-center text-xs" style={{ color: "var(--text-muted)" }}>
-        <p>LinKas · Satu pintu masuk untuk Portal Pegawai dan Portal Owner</p>
-        <p className="mt-1">
-          <Link href="/privasi" className="underline underline-offset-2 hover:opacity-80">
-            Kebijakan Privasi Internal (UU PDP)
-          </Link>
-        </p>
+        LinKas ·{" "}
+        <Link href="/privasi" className="underline underline-offset-2 hover:opacity-80">
+          Kebijakan Privasi
+        </Link>
       </footer>
     </main>
   );

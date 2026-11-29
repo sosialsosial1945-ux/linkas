@@ -31,36 +31,36 @@ interface CommandPaletteProps {
 const STATIC_COMMANDS: CommandItem[] = [
   {
     id: "nav-dashboard",
-    label: "Ringkasan 6 gerai & AI insights",
-    hint: "SCR-06 · Dashboard Owner",
+    label: "Ringkasan",
+    hint: "Laba & performa gerai",
     href: "/owner/dashboard",
     group: "Navigasi",
   },
   {
     id: "nav-transaksi",
-    label: "Detail transaksi & ekspor CSV",
-    hint: "SCR-07 · Filter multi-dimensi",
+    label: "Transaksi",
+    hint: "Filter & ekspor CSV",
     href: "/owner/transaksi",
     group: "Navigasi",
   },
   {
     id: "nav-pembatalan",
-    label: "Antrean persetujuan pembatalan",
-    hint: "SCR-08 · Approve / Tolak & Arsip",
+    label: "Pembatalan",
+    hint: "Antrean batal & arsip",
     href: "/owner/pembatalan",
     group: "Navigasi",
   },
   {
     id: "nav-pengeluaran",
-    label: "Pengeluaran, P&L & uang belum kembali",
-    hint: "SCR-09 · OpEx Gerai/Pusat & Piutang",
+    label: "Pengeluaran & Piutang",
+    hint: "Biaya, P&L & kasbon",
     href: "/owner/pengeluaran",
     group: "Navigasi",
   },
   {
     id: "nav-pengaturan",
-    label: "Pengaturan master, tarif 3 mode & audit log",
-    hint: "SCR-10 · Gerai, Pegawai, Produk, Tarif",
+    label: "Pengaturan",
+    hint: "Gerai, pegawai, tarif & audit",
     href: "/owner/pengaturan",
     group: "Navigasi",
   },
@@ -166,7 +166,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
               setQuery(e.target.value);
               setActiveIdx(0);
             }}
-            placeholder="Lompat ke halaman atau gerai (G1–G6)…"
+            placeholder="Cari menu atau gerai…"
             aria-label="Cari menu atau gerai"
             className="w-full bg-transparent text-sm outline-none"
           />
