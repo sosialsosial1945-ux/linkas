@@ -10,6 +10,9 @@
  *   npm run db:seed              -> kosongkan lalu isi ulang data uji
  *   npm run db:seed -- --clear   -> hanya kosongkan tabel data uji
  *   SEED_DAYS=7 npm run db:seed  -> perpendek rentang hari
+ *   SEED_OVERRIDE_RATE=0 npm run db:seed
+ *                                -> tanpa simulasi tarif di-override pegawai
+ *                                   (semua admin persis mengikuti rumus BR-01)
  *
  * CATATAN: script ini MENGOSONGKAN tabel. Hanya untuk database development.
  * Jalan di `NODE_ENV=production` ditolak kecuali `SEED_FORCE=1`.
@@ -381,6 +384,9 @@ async function main() {
 
   const clearOnly = process.argv.includes("--clear");
   const days = Number(process.env.SEED_DAYS ?? 30);
+  // Porsi transaksi yang tarifnya diubah manual pegawai (bahan audit log
+  // TX_PROFIT_OVERRIDDEN). Set 0 bila ingin semua angka persis rumus.
+  const overrideRate = Math.min(1, Math.max(0, Number(process.env.SEED_OVERRIDE_RATE ?? 0.035)));
   const today = toBusinessDate();
 
   console.log("Mengosongkan tabel data uji...");
@@ -494,7 +500,7 @@ async function main() {
         const provider = providerFor(product);
         const interbank = isInterbank(product, provider);
         let profit = resolveSeedProfit(rule, principal, interbank);
-        const overridden = chance(0.035);
+        const overridden = overrideRate > 0 && chance(overrideRate);
         if (overridden) profit = Math.max(0, profit + pick([-1_000, 1_000, 2_000]));
         const cost = (product.defaultCostAmount ?? 0) + (interbank ? (product.interbankExtraCost ?? 0) : 0);
         const createdAt = instantWithin(businessDate);
