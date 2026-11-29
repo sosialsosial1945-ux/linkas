@@ -213,7 +213,7 @@ export default function OwnerDashboardPage() {
 
         <article className="linkas-hero-bri-card flex flex-col justify-between gap-3.5 rounded-2xl border border-[#3898F0]/30 p-5 text-white shadow-[0_18px_38px_-14px_rgba(0,82,156,0.52)]">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold text-sky-100/90">Laba Bersih & Perputaran</h2>
+            <h2 className="text-xs font-semibold text-sky-100/90">Keuntungan Bersih & Perputaran</h2>
             <Link href="/owner/pengaturan" className="cursor-pointer text-xs font-semibold text-sky-100 hover:text-white hover:underline">
               Atur Tarif
             </Link>
@@ -284,7 +284,7 @@ export default function OwnerDashboardPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 truncate text-slate-600 dark:text-slate-300">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                  Laba Bersih
+                  Keuntungan Bersih
                 </span>
                 <span className="shrink-0 font-mono font-bold text-[#15803D] tabular-nums dark:text-emerald-400">+{formatRp(kpi?.netBusinessProfit ?? 0)}</span>
               </div>
@@ -369,14 +369,14 @@ export default function OwnerDashboardPage() {
         <div className="flex flex-col justify-between rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.14)] backdrop-blur-xl xl:col-span-7 dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Tren Laba {rangeTitle(dateRange)}</h2>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Tren Keuntungan {rangeTitle(dateRange)}</h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 {outletName ?? `Akumulasi ${outlets.length} gerai`} · Tanggal {formatDateId(selectedDate)}
               </p>
             </div>
             <div className="shrink-0 text-right">
               <p className="font-display text-xl font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(kpi?.netBusinessProfit ?? 0)}</p>
-              <p className="text-[11px] text-slate-400">Total laba bersih</p>
+              <p className="text-[11px] text-slate-400">Total keuntungan bersih</p>
             </div>
           </div>
 
@@ -452,7 +452,7 @@ export default function OwnerDashboardPage() {
                   <th className="py-2.5 pr-3">Gerai</th>
                   <th className="px-2 py-2.5 text-right">Trx</th>
                   <th className="px-2 py-2.5 text-right">Omzet</th>
-                  <th className="px-2 py-2.5 text-right">Laba Bersih</th>
+                  <th className="px-2 py-2.5 text-right">Keuntungan Bersih</th>
                   <th className="px-2 py-2.5 text-right">Tunai / Non tunai</th>
                   <th className="py-2.5 pl-2 text-right">Status</th>
                 </tr>

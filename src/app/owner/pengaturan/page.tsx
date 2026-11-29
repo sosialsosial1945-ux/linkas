@@ -363,7 +363,7 @@ export default function OwnerPengaturanPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-2 dark:border-slate-800">
                     <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/80"><p className="text-[10px] text-slate-500 dark:text-slate-400">Transaksi hari ini</p><p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">{stat?.txCount ?? 0} trx</p></div>
-                    <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/80"><p className="text-[10px] text-slate-500 dark:text-slate-400">Laba hari ini</p><p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(stat?.netProfit ?? 0)}</p></div>
+                    <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/80"><p className="text-[10px] text-slate-500 dark:text-slate-400">Keuntungan hari ini</p><p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(stat?.netProfit ?? 0)}</p></div>
                   </div>
                 </article>
               );

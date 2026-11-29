@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Building2, Download, Eye, RotateCcw, Store } from "lucide-react";
 import { apiFetch, downloadCsvExport } from "@/lib/api/client";
@@ -37,6 +37,12 @@ function TransaksiPageInner() {
   const { outlets, products, selectedDate, setSelectedDate, notify, openReceipt } = useOwnerContext();
 
   const [txOutlet, setTxOutlet] = useState<string>(searchParams.get("outletId") ?? "ALL");
+  const detailRef = useRef<HTMLDivElement>(null);
+  /** Klik kartu gerai: fokus ke gerai itu lalu gulir ke detail transaksinya. */
+  const focusOutlet = (id: string) => {
+    setTxOutlet(id);
+    window.requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const [txProduct, setTxProduct] = useState<string>(searchParams.get("productId") ?? "ALL");
   const [txProvider, setTxProvider] = useState<string>(searchParams.get("provider") ?? "ALL");
   const [txMethod, setTxMethod] = useState<"ALL" | PaymentMethod>("ALL");
@@ -229,7 +235,7 @@ function TransaksiPageInner() {
             <Store className="h-4 w-4 text-[#00529C] dark:text-[#60B2FF]" />
             <span>Pilih Gerai ({outletCards.length} Gerai Aktif)</span>
           </h2>
-          <span className="text-xs text-slate-500 dark:text-slate-400">Ketuk gerai untuk fokus, atau pilih Keseluruhan</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">Klik gerai untuk melihat detail transaksinya, atau pilih Keseluruhan</span>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -239,7 +245,7 @@ function TransaksiPageInner() {
               <button
                 key={item.outlet.id}
                 type="button"
-                onClick={() => setTxOutlet(item.outlet.id)}
+                onClick={() => focusOutlet(item.outlet.id)}
                 className={`cursor-pointer space-y-2.5 rounded-2xl border p-4 text-left transition-all ${
                   selected
                     ? "border-[#00529C] bg-[#00529C] text-white shadow-sm dark:border-[#3898F0] dark:bg-[#004485]"
@@ -292,12 +298,12 @@ function TransaksiPageInner() {
         </div>
       </section>
 
-      {/* 4 metrik ringkas */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      {/* 4 metrik ringkas + detail transaksi gerai terpilih */}
+      <div ref={detailRef} className="grid scroll-mt-24 grid-cols-2 gap-4 xl:grid-cols-4">
         {[
           { label: "Trx Aktif", value: String(summary?.count ?? 0), cls: "text-slate-900 dark:text-white" },
           { label: "Total Omzet", value: formatRp(summary?.totalPrincipal ?? 0), cls: "text-slate-900 dark:text-white" },
-          { label: "Laba Bersih", value: formatRp(summary?.totalProfit ?? 0), cls: "text-[#15803D] dark:text-emerald-400" },
+          { label: "Keuntungan Bersih", value: formatRp(summary?.totalProfit ?? 0), cls: "text-[#15803D] dark:text-emerald-400" },
           { label: "Ditahan (Batal)", value: formatRp(summary?.pendingVoidAmount ?? 0), cls: "text-amber-700 dark:text-amber-400" },
         ].map((m) => (
           <div key={m.label} className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">
@@ -381,7 +387,7 @@ function TransaksiPageInner() {
                   <th className="px-3 py-3">Gerai & Pegawai</th>
                   <th className="px-3 py-3">Layanan & Bank / E-Wallet</th>
                   <th className="px-3 py-3 text-right">Nominal Pokok</th>
-                  <th className="px-3 py-3 text-right">Laba Bersih</th>
+                  <th className="px-3 py-3 text-right">Keuntungan Bersih</th>
                   <th className="px-3 py-3 text-right">Total</th>
                   <th className="px-3 py-3">Status</th>
                   <th className="py-3 pl-3 text-right">Struk</th>

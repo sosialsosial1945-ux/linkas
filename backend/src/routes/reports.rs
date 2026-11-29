@@ -648,7 +648,7 @@ pub async fn export_report_handler(
                 return Err(AppError::EmptyExport);
             }
 
-            csv.push_str("No Transaksi,Tanggal Bisnis,Kode Gerai,Nama Gerai,Kode Pegawai,Produk,Kanal,Metode Bayar,Nominal Pokok,Keuntungan,Biaya Bank,Total Transaksi,Laba Bersih Transaksi,Status,Catatan\n");
+            csv.push_str("No Transaksi,Tanggal Bisnis,Kode Gerai,Nama Gerai,Kode Pegawai,Produk,Kanal,Metode Bayar,Nominal Pokok,Keuntungan,Biaya Bank,Total Transaksi,Keuntungan Bersih Transaksi,Status,Catatan\n");
             for r in rows {
                 csv.push_str(&format!(
                     "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
@@ -697,7 +697,7 @@ pub async fn export_report_handler(
                 return Err(AppError::EmptyExport);
             }
 
-            csv.push_str("No Transaksi,Tanggal Bisnis,Gerai,Produk,Total Dibatalkan,Potensi Laba Batal,Diajukan Oleh,Alasan,Disetujui Oleh,Catatan Owner\n");
+            csv.push_str("No Transaksi,Tanggal Bisnis,Gerai,Produk,Total Dibatalkan,Potensi Keuntungan Batal,Diajukan Oleh,Alasan,Disetujui Oleh,Catatan Owner\n");
             for r in rows {
                 csv.push_str(&format!(
                     "{},{},{},{},{},{},{},{},{},{}\n",

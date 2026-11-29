@@ -34,7 +34,7 @@ const PAGE_SIZE = 100;
 /**
  * SCR-12 Detail Gerai — ringkasan satu gerai untuk satu tanggal: alur hari ini
  * (Buka kasir → Transaksi → Pengeluaran → Pengajuan batal → Rekap harian),
- * rincian gerai, laba, komposisi layanan, dan transaksi terakhir.
+ * rincian gerai, keuntungan, komposisi layanan, dan transaksi terakhir.
  * Semua angka dari SQL deterministik (`/reports/dashboard?outletId`), BR-05/08/14.
  */
 export default function OwnerGeraiDetailPage() {
@@ -115,7 +115,7 @@ export default function OwnerGeraiDetailPage() {
       {
         key: "transaksi",
         label: "Transaksi",
-        sub: txCount > 0 ? `${txCount} trx · laba ${formatRp(kpi?.grossProfit ?? 0)}` : "Belum ada",
+        sub: txCount > 0 ? `${txCount} trx · keuntungan ${formatRp(kpi?.grossProfit ?? 0)}` : "Belum ada",
         state: txState,
       },
       {
@@ -138,7 +138,7 @@ export default function OwnerGeraiDetailPage() {
       {
         key: "rekap",
         label: "Rekap harian",
-        sub: isToday ? (newest ? `transaksi terakhir ${timeLabelWib(newest.createdAt)}` : "setelah tutup kasir") : `laba bersih ${formatRp(kpi?.netBusinessProfit ?? 0)}`,
+        sub: isToday ? (newest ? `transaksi terakhir ${timeLabelWib(newest.createdAt)}` : "setelah tutup kasir") : `keuntungan bersih ${formatRp(kpi?.netBusinessProfit ?? 0)}`,
         state: recapState,
       },
     ];
@@ -310,7 +310,7 @@ export default function OwnerGeraiDetailPage() {
         </p>
       </section>
 
-      {/* Rincian gerai + Laba */}
+      {/* Rincian gerai + Keuntungan */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 xl:col-span-7 dark:border-slate-800 dark:bg-[#111827]">
           <div className="flex items-start justify-between gap-2">
@@ -344,7 +344,7 @@ export default function OwnerGeraiDetailPage() {
         </section>
 
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 xl:col-span-5 dark:border-slate-800 dark:bg-[#111827]">
-          <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Laba bersih</h2>
+          <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Keuntungan bersih</h2>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">{formatDateId(selectedDate)} · setelah pengeluaran gerai</p>
           <p className="mt-3 font-display text-4xl font-bold tracking-tight text-[#15803D] tabular-nums dark:text-emerald-400">{formatRp(kpi?.netBusinessProfit ?? 0)}</p>
           <dl className="mt-4 divide-y divide-slate-100 text-xs dark:divide-slate-800">
@@ -353,7 +353,7 @@ export default function OwnerGeraiDetailPage() {
               { k: "Tunai", v: formatRp(kpi?.totalCash ?? 0) },
               { k: "Non tunai", v: formatRp(kpi?.totalNonCash ?? 0) },
               { k: "Transaksi aktif", v: `${txCount} trx` },
-              { k: "Laba kotor (tarif)", v: formatRp(kpi?.grossProfit ?? 0), tone: "text-slate-900 dark:text-white" },
+              { k: "Keuntungan kotor (tarif)", v: formatRp(kpi?.grossProfit ?? 0), tone: "text-slate-900 dark:text-white" },
               { k: "Pengeluaran gerai", v: `-${formatRp(expenseTotal)}`, tone: "text-rose-600 dark:text-rose-400" },
               { k: "Nilai ditahan (menunggu batal)", v: formatRp(heldAmount), tone: pendingVoids.length > 0 ? "text-amber-700 dark:text-amber-400" : undefined },
               { k: "Dibatalkan", v: `${voidedCount} trx` },
@@ -378,7 +378,7 @@ export default function OwnerGeraiDetailPage() {
               <tr className="border-b border-slate-100 text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:border-slate-800">
                 <th className="py-2 pr-2">Produk</th>
                 <th className="px-2 py-2 text-right">Trx</th>
-                <th className="py-2 pl-2 text-right">Laba</th>
+                <th className="py-2 pl-2 text-right">Keuntungan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">

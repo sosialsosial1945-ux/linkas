@@ -205,7 +205,7 @@ export default function OwnerPengeluaranPage() {
           <LinkasCalendarPopover selectedDate={selectedDate} onSelectDate={setSelectedDate} />
           <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
             <button type="button" onClick={() => setSubTab("pengeluaran")} className={tabClass(subTab === "pengeluaran")}>
-              Pengeluaran & Laba
+              Pengeluaran & Keuntungan
             </button>
             <button type="button" onClick={() => setSubTab("piutang")} className={tabClass(subTab === "piutang")}>
               Piutang ({openReceivables.length})
@@ -218,7 +218,7 @@ export default function OwnerPengeluaranPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Laba Kotor (Semua Gerai)</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Keuntungan Kotor (Semua Gerai)</p>
               <p className="mt-2 font-mono text-xl font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(grossProfitTotal)}</p>
               <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Akumulasi tarif transaksi aktif</p>
             </div>
@@ -233,7 +233,7 @@ export default function OwnerPengeluaranPage() {
               <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">{activeExpenses.filter((e) => !e.outletId).length} pos operasional umum/pusat</p>
             </div>
             <div className="rounded-2xl border border-emerald-500/25 bg-white p-5 dark:border-emerald-400/25 dark:bg-[#111827]">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Laba Bersih</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Keuntungan Bersih</p>
               <p className="mt-2 font-mono text-xl font-bold text-[#15803D] tabular-nums dark:text-emerald-400">{formatRp(netProfitTotal)}</p>
               <p className="mt-1.5 text-[11px] text-[#15803D] dark:text-emerald-400">Setelah seluruh pengeluaran aktif</p>
             </div>
@@ -463,7 +463,7 @@ export default function OwnerPengeluaranPage() {
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Batalkan pengeluaran ini?</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {expenseCategoryLabel(cancelExpTarget.category)} ({formatRp(cancelExpTarget.amount)}) akan ditandai dibatalkan dan tidak mengurangi laba bersih.
+              {expenseCategoryLabel(cancelExpTarget.category)} ({formatRp(cancelExpTarget.amount)}) akan ditandai dibatalkan dan tidak mengurangi keuntungan bersih.
             </p>
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Alasan pembatalan</label>
@@ -539,7 +539,7 @@ export default function OwnerPengeluaranPage() {
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Jadikan kerugian?</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Sisa {formatRp(Math.max(0, writeOffTarget.remainingAmount))} dari {writeOffTarget.partyName} akan dicatat sebagai kerugian (pengeluaran) agar laba bersih tetap akurat. Tindakan ini permanen.
+              Sisa {formatRp(Math.max(0, writeOffTarget.remainingAmount))} dari {writeOffTarget.partyName} akan dicatat sebagai kerugian (pengeluaran) agar keuntungan bersih tetap akurat. Tindakan ini permanen.
             </p>
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Alasan</label>

@@ -511,7 +511,7 @@ export function KasirShell({ children }: KasirShellProps) {
       });
       setTxSheetOpen(false);
       notify(
-        `${formatTxTitle(created.productName, created.provider)} (${created.txNumber}) tercatat · Laba +${formatRp(created.netProfit)}`
+        `${formatTxTitle(created.productName, created.provider)} (${created.txNumber}) tercatat · Keuntungan +${formatRp(created.netProfit)}`
       );
     } catch (err) {
       notify(err instanceof Error ? err.message : "Transaksi belum tersimpan.", "error");
@@ -1119,7 +1119,7 @@ export function KasirShell({ children }: KasirShellProps) {
                   </div>
                 </div>
 
-                {/* Preview tarif & laba (angka dari server) */}
+                {/* Preview tarif & keuntungan (angka dari server) */}
                 <div
                   className={`space-y-1.5 rounded-xl border border-emerald-200/80 bg-[#F4F8F5] p-3.5 text-xs transition-opacity dark:border-emerald-500/20 dark:bg-emerald-950/30 ${
                     fee.loading ? "opacity-70" : ""

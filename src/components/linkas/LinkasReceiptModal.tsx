@@ -235,7 +235,7 @@ export function LinkasReceiptModal({ tx, onClose, onNotify }: LinkasReceiptModal
             )}
 
             <div className="flex items-center justify-between gap-2 border-t border-dashed border-slate-200 pt-2.5 dark:border-slate-700">
-              <span className="font-semibold text-[#15803D] dark:text-emerald-400">Laba Bersih Gerai</span>
+              <span className="font-semibold text-[#15803D] dark:text-emerald-400">Keuntungan Bersih Gerai</span>
               <span className="font-mono font-bold text-[#15803D] tabular-nums dark:text-emerald-400">
                 +{formatRp(tx.netProfit)}
               </span>

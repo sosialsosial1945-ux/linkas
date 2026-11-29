@@ -59,7 +59,7 @@ export default function KasirHomePage() {
       <section className="linkas-hero-bri-card space-y-3.5 rounded-2xl border border-[#3898F0]/30 p-4 text-white shadow-[0_16px_34px_-12px_rgba(0,82,156,0.52)]">
         <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
           <div>
-            <p className="text-[11px] font-medium text-sky-100/85">Laba bersih hari ini</p>
+            <p className="text-[11px] font-medium text-sky-100/85">Keuntungan bersih hari ini</p>
             <p className="mt-0.5 font-display text-2xl font-bold text-white tabular-nums">
               {formatRp(todayNetProfit)}
             </p>
@@ -182,7 +182,7 @@ export default function KasirHomePage() {
             <div>
               <p className="font-display text-sm font-bold text-[#14253B] dark:text-white">Belum ada transaksi</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Ketuk tombol + di tengah bawah untuk langsung mencatat.
+                Klik tombol + di tengah bawah untuk langsung mencatat.
               </p>
             </div>
           </div>

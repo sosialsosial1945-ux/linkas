@@ -131,7 +131,7 @@ export default function OwnerPembatalanPage() {
                         <div className="shrink-0 text-right">
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">Nilai Ditahan</p>
                           <p className="font-mono text-base font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(vr.totalAmount)}</p>
-                          <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">Laba {formatRp(vr.netProfit)}</p>
+                          <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">Keuntungan {formatRp(vr.netProfit)}</p>
                         </div>
                       </div>
 

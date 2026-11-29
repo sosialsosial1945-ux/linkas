@@ -181,7 +181,7 @@ fn build_deterministic_bullets(
 
     if let Some(top) = top_products.first() {
         bullets.push(format!(
-            "Penyumbang keuntungan terbesar 30 hari terakhir adalah {} di {} sebesar {} ({}% dari total laba).",
+            "Penyumbang keuntungan terbesar 30 hari terakhir adalah {} di {} sebesar {} ({}% dari total keuntungan).",
             top.product_name,
             top.outlet_name,
             format_rupiah(top.gross_profit),

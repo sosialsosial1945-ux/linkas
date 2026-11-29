@@ -421,7 +421,7 @@ export default function OwnerGeraiPenjagaPage() {
                       <p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">{stat?.txCount ?? 0} trx</p>
                     </div>
                     <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/70">
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">Laba hari ini</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">Keuntungan hari ini</p>
                       <p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(stat?.netProfit ?? 0)}</p>
                     </div>
                   </div>

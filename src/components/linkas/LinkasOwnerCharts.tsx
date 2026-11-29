@@ -196,11 +196,11 @@ export function LinkasProfitTrendChart({ data }: { data: readonly ProfitTrendPoi
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-2.5 rounded-full bg-[#00529C] dark:bg-[#3898F0]" />
-            <span>Laba bersih</span>
+            <span>Keuntungan bersih</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 border-t border-dashed border-slate-400" />
-            <span>Laba kotor</span>
+            <span>Keuntungan kotor</span>
           </span>
         </div>
       </div>
