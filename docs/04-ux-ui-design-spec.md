@@ -25,6 +25,7 @@
     ├── /owner/dashboard (SCR-06) ...... Ringkasan: 3 Kartu KPI (Laba Bersih, Perputaran, Rincian Non-tunai/Tunai) + Tren Laba + Komposisi Produk/Provider + AI Business Insights
     ├── /owner/transaksi (SCR-07) ...... Transaksi: Kartu Per Gerai + Filter Multi-Dimensi (gerai, produk, provider, metode, status, cari) + Ekspor CSV
     ├── /owner/gerai-penjaga (SCR-11) .. Gerai & Penjaga: KPI gerai/penjaga, Daftar Penjaga (Reset PIN, Aktif/Nonaktif), Daftar Gerai (+ Tambah Gerai/Penjaga)
+    ├── /owner/gerai/[id] (SCR-12) ..... Detail Gerai: alur hari ini (Buka kasir → Transaksi → Pengeluaran → Pengajuan batal → Rekap), rincian gerai, laba, komposisi layanan
     ├── /owner/pengeluaran (SCR-09) .... Pengeluaran & Piutang: Tab Pengeluaran & Laba (Gerai/Pusat, batalkan) | Tab Piutang (catat, pelunasan, jadikan kerugian)
     ├── /owner/pembatalan (SCR-08) ..... Transaksi Dibatalkan: Tab Menunggu (PENDING_VOID, Setujui/Tolak + Catatan Owner) | Tab Arsip Dibatalkan (VOIDED, read-only)
     └── /owner/pengaturan (SCR-10) ..... Pengaturan: Tarif & Simulasi (tabel tarif per rentang nominal, global/override) | Gerai | Akun Pegawai

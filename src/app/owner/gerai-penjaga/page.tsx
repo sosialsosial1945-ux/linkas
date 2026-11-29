@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { KeyRound, MapPin, Plus, Search, Store, UserCheck, UserPlus, Users, UserX, X } from "lucide-react";
+import Link from "next/link";
 import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
 import { formatLastLogin, formatRp, initialsOf } from "@/lib/linkas/format";
@@ -390,7 +391,9 @@ export default function OwnerGeraiPenjagaPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span className="inline-flex items-center rounded-md bg-[#EBF4FC] px-2 py-0.5 font-mono text-[11px] font-bold text-[#00529C] dark:bg-[#00529C]/25 dark:text-[#60B2FF]">{o.code}</span>
-                      <h2 className="mt-1.5 truncate font-display text-base font-bold text-slate-900 dark:text-white">{o.name}</h2>
+                      <h2 className="mt-1.5 truncate font-display text-base font-bold text-slate-900 dark:text-white">
+                        <Link href={`/owner/gerai/${o.id}`} className="hover:text-[#00529C] hover:underline dark:hover:text-[#60B2FF]">{o.name}</Link>
+                      </h2>
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                         <span className="truncate">{o.address ?? "—"}</span>

@@ -3,21 +3,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
 import {
+  Camera,
   CheckCircle2,
+  FileText,
   HandCoins,
   History,
+  Loader2,
   LogOut,
   Moon,
   Plus,
   Receipt,
   ShieldAlert,
+  Sparkles,
   Sun,
   Wallet,
   X,
 } from "lucide-react";
 import { apiFetch, createIdempotencyKey, LinkKasApiError } from "@/lib/api/client";
 import { toBusinessDate } from "@/lib/domain/business-date";
+import { mascotForProduct } from "@/lib/mascots";
 import {
   CHANNEL_LABEL,
   CHANNEL_OPTIONS,
@@ -38,6 +44,7 @@ import type {
   ListExpensesResponse,
   ListReceivablesResponse,
   ListTransactionsResponse,
+  ParseReceiptResponse,
   ListVoidRequestsResponse,
   OutletDto,
   PaymentMethod,
@@ -107,6 +114,61 @@ interface KasirShellProps {
  * Data berasal dari API Rust; tab menjadi route Next (`/kasir`, `/riwayat`,
  * `/pengeluaran`, `/piutang`).
  */
+const DEMO_RECEIPTS = [
+  {
+    id: "edc-tarik",
+    label: "Contoh struk EDC · Tarik Tunai Rp500.000",
+    rawText: [
+      "BRI LINK MINI ATM EDC",
+      "TID: 10293844  MID: 00001928374",
+      "TARIK TUNAI DEBIT",
+      "KARTU: 5221 84** **** 9876",
+      "NO. REF: REF8821",
+      "NOMINAL: Rp 500.000",
+      "ADMIN: Rp 10.000",
+      "STATUS: BERHASIL",
+    ].join("\n"),
+  },
+  {
+    id: "mobile-transfer",
+    label: "Contoh struk Mobile · Transfer Rp1.500.000",
+    rawText: [
+      "BRILink Mobile",
+      "Transaksi Berhasil",
+      "Layanan: Transfer Antar Bank BCA",
+      "No. Ref: BM991248",
+      "Jumlah: Rp1.500.000",
+      "Biaya Admin: Rp10.000",
+    ].join("\n"),
+  },
+] as const;
+
+/** Kompres foto struk di browser (canvas, maks. 1280px, JPEG 82%) agar upload ringan di jaringan gerai. */
+async function compressImageToBase64(file: File): Promise<{ base64: string; mimeType: string }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new window.Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Gagal membaca file gambar."));
+      el.src = url;
+    });
+    const maxWidth = 1280;
+    const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas tidak tersedia.");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+    const comma = dataUrl.indexOf(",");
+    return { base64: comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl, mimeType: "image/jpeg" };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function KasirShell({ children }: KasirShellProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -249,6 +311,13 @@ export function KasirShell({ children }: KasirShellProps) {
   const [channel, setChannel] = useState<TxChannel>("EDC_FISIK");
   const [fee, setFee] = useState<FeePreview>(ZERO_FEE);
   const [savingTx, setSavingTx] = useState(false);
+  // Baca struk otomatis (foto -> Gemini Vision di server, teks -> parser deterministik; BR-14)
+  const scanFileRef = useRef<HTMLInputElement>(null);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanTextOpen, setScanTextOpen] = useState(false);
+  const [scanRawText, setScanRawText] = useState("");
+  const [scanResult, setScanResult] = useState<ParseReceiptResponse | null>(null);
 
   const selectedProduct = useMemo(
     () => products.find((p) => p.id === selectedProductId) ?? products[0] ?? null,
@@ -289,10 +358,77 @@ export function KasirShell({ children }: KasirShellProps) {
       selectProductInSheet(target, preset?.provider);
       setPrincipalInput(String(preset?.principal ?? 500_000));
       if (preset?.paymentMethod) setMethod(preset.paymentMethod);
+      setScanResult(null);
+      setScanError(null);
+      setScanTextOpen(false);
+      setScanRawText("");
       setTxSheetOpen(true);
     },
     [notify, products, selectProductInSheet]
   );
+
+  const applyParsedReceipt = useCallback(
+    (res: ParseReceiptResponse) => {
+      const matched = res.matchedProductId ? products.find((p) => p.id === res.matchedProductId) : undefined;
+      if (matched) selectProductInSheet(matched);
+      if (res.principalAmount && res.principalAmount > 0) setPrincipalInput(String(res.principalAmount));
+      setMethod(res.paymentMethod);
+      setChannel(res.channel);
+      setScanResult(res);
+      if (res.warning) notify(res.warning, "info");
+      else if (matched || res.principalAmount) notify("Form terisi dari struk. Periksa lagi sebelum disimpan.", "success");
+    },
+    [notify, products, selectProductInSheet]
+  );
+
+  const runReceiptParse = useCallback(
+    async (body: { imageBase64?: string; mimeType?: string; rawText?: string }) => {
+      setScanBusy(true);
+      setScanError(null);
+      try {
+        const res = await apiFetch<ParseReceiptResponse>("/api/v1/receipts/parse", { method: "POST", body });
+        applyParsedReceipt(res);
+      } catch (err) {
+        setScanError(
+          err instanceof LinkKasApiError ? err.message : "Struk belum terbaca. Periksa koneksi atau isi nominal secara manual."
+        );
+      } finally {
+        setScanBusy(false);
+      }
+    },
+    [applyParsedReceipt]
+  );
+
+  const handleScanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setScanError("Pilih file gambar struk (JPG, PNG, atau WebP).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setScanError("Format foto harus JPG, PNG, atau WebP dengan ukuran maksimal 5 MB.");
+      return;
+    }
+    setScanBusy(true);
+    setScanError(null);
+    try {
+      const { base64, mimeType } = await compressImageToBase64(file);
+      await runReceiptParse({ imageBase64: base64, mimeType });
+    } catch {
+      setScanError("Foto struk belum bisa diproses. Ambil ulang foto atau tempel teks struk.");
+      setScanBusy(false);
+    }
+  };
+
+  const handleScanText = () => {
+    if (!scanRawText.trim()) {
+      setScanError("Tempel teks struk atau pilih contoh struk terlebih dahulu.");
+      return;
+    }
+    void runReceiptParse({ rawText: scanRawText.trim() });
+  };
 
   const effectiveProvider = customProviderMode ? customProviderText.trim() : selectedProvider;
   const parsedPrincipal = parseAmountInput(principalInput);
@@ -732,28 +868,136 @@ export function KasirShell({ children }: KasirShellProps) {
                   </button>
                 </div>
 
+                {/* Baca struk otomatis: foto struk EDC / BRILink Mobile atau tempel teks */}
+                <section
+                  aria-label="Baca struk otomatis"
+                  className="space-y-2.5 rounded-2xl border border-[#00529C]/12 bg-[#F8F6F1] p-3.5 dark:border-white/12 dark:bg-[#16243A]"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-[#F28C28]" />
+                    <p className="font-display text-sm font-bold text-[#14253B] dark:text-white">Baca struk otomatis</p>
+                  </div>
+                  <input
+                    ref={scanFileRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={handleScanFile}
+                    className="hidden"
+                    aria-label="Foto atau unggah struk transaksi"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={scanBusy}
+                      onClick={() => scanFileRef.current?.click()}
+                      className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#00529C]/25 bg-white text-sm font-semibold text-[#14253B] hover:border-[#0066C0] disabled:opacity-60 dark:border-white/15 dark:bg-[#111C2E] dark:text-white"
+                    >
+                      {scanBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+                      <span>{scanBusy ? "Membaca…" : "Foto Struk"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={scanBusy}
+                      onClick={() => setScanTextOpen((v) => !v)}
+                      className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-white text-sm font-semibold transition-colors disabled:opacity-60 dark:bg-[#111C2E] ${
+                        scanTextOpen
+                          ? "border-[#0066C0] text-[#00529C] dark:text-[#60B2FF]"
+                          : "border-[#00529C]/25 text-[#14253B] hover:border-[#0066C0] dark:border-white/15 dark:text-white"
+                      }`}
+                    >
+                      <FileText className="h-4 w-4" />
+                      <span>Teks / Contoh</span>
+                    </button>
+                  </div>
+
+                  {scanTextOpen && (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {DEMO_RECEIPTS.map((sample) => (
+                          <button
+                            key={sample.id}
+                            type="button"
+                            disabled={scanBusy}
+                            onClick={() => {
+                              setScanRawText(sample.rawText);
+                              void runReceiptParse({ rawText: sample.rawText });
+                            }}
+                            className="cursor-pointer rounded-lg border border-[#00529C]/20 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#00529C] hover:bg-[#EBF4FC] disabled:opacity-60 dark:border-white/15 dark:bg-[#111C2E] dark:text-[#60B2FF]"
+                          >
+                            {sample.label}
+                          </button>
+                        ))}
+                      </div>
+                      <textarea
+                        rows={4}
+                        value={scanRawText}
+                        onChange={(e) => setScanRawText(e.target.value)}
+                        placeholder="Tempel teks bukti transaksi dari BRILink Mobile atau struk EDC di sini…"
+                        aria-label="Teks struk transaksi"
+                        className="min-h-[88px] w-full rounded-xl border border-[#00529C]/15 bg-white px-3 py-2 font-mono text-xs text-[#14253B] dark:border-white/15 dark:bg-[#111C2E] dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        disabled={scanBusy}
+                        onClick={handleScanText}
+                        className="h-10 w-full cursor-pointer rounded-xl bg-[#00529C] text-xs font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]"
+                      >
+                        {scanBusy ? "Membaca teks struk…" : "Baca Teks Struk"}
+                      </button>
+                    </div>
+                  )}
+
+                  {scanResult && !scanError && (
+                    <p className="flex items-start gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        {scanResult.source === "GEMINI_VISION" ? "Foto terbaca" : "Teks terbaca"}
+                        {scanResult.matchedProductName ? ` · ${scanResult.matchedProductName}` : ""}
+                        {scanResult.principalAmount ? ` · ${formatRp(scanResult.principalAmount)}` : ""}
+                        {scanResult.referenceNo ? ` · Ref ${scanResult.referenceNo}` : ""}
+                      </span>
+                    </p>
+                  )}
+                  {scanError && (
+                    <p role="alert" className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      {scanError}
+                    </p>
+                  )}
+                </section>
+
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
                     Jenis Layanan
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {products.map((p) => {
-                      const isSelected = p.id === selectedProduct.id;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => selectProductInSheet(p)}
-                          className={`cursor-pointer truncate rounded-xl border px-2 py-2 text-[11px] font-semibold transition-colors ${
-                            isSelected
-                              ? "border-[#00529C] bg-[#00529C] text-white dark:border-[#0066C0] dark:bg-[#0066C0]"
-                              : "border-[#00529C]/12 bg-[#F8F6F1] text-slate-700 dark:border-white/12 dark:bg-[#16243A] dark:text-slate-300"
-                          }`}
-                        >
-                          {productShortName(p)}
-                        </button>
-                      );
-                    })}
+                  <div className="flex items-start gap-3">
+                    <Image
+                      src={mascotForProduct(selectedProduct)}
+                      alt={`Ilustrasi ${selectedProduct.name}`}
+                      width={72}
+                      height={72}
+                      className="h-[72px] w-[72px] shrink-0 rounded-2xl border border-[#00529C]/12 bg-white object-cover dark:border-white/12"
+                    />
+                    <div className="grid flex-1 grid-cols-3 gap-1.5">
+                      {products.map((p) => {
+                        const isSelected = p.id === selectedProduct.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => selectProductInSheet(p)}
+                            className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border px-1.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                              isSelected
+                                ? "border-[#00529C] bg-[#00529C] text-white dark:border-[#0066C0] dark:bg-[#0066C0]"
+                                : "border-[#00529C]/12 bg-[#F8F6F1] text-slate-700 dark:border-white/12 dark:bg-[#16243A] dark:text-slate-300"
+                            }`}
+                          >
+                            <Image src={mascotForProduct(p)} alt="" width={28} height={28} className="h-7 w-7 rounded-lg bg-white object-cover" />
+                            <span className="line-clamp-2 w-full text-center leading-tight">{productShortName(p)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 

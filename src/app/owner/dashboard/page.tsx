@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
 import { LinkasCalendarPopover, LinkasDonutRing, LinkasProfitTrendChart } from "@/components/linkas/LinkasOwnerCharts";
@@ -24,6 +25,7 @@ type ChannelMixTab = "Semua" | "Bank" | "E-Wallet";
 export default function OwnerDashboardPage() {
   const { outlets, selectedDate, setSelectedDate, dateRange, setDateRange, notify, openReceipt } = useOwnerContext();
   const { isDark } = useColorScheme();
+  const router = useRouter();
 
   const [dashOutletId, setDashOutletId] = useState<string>("ALL");
   const [channelMixTab, setChannelMixTab] = useState<ChannelMixTab>("Semua");
@@ -436,7 +438,7 @@ export default function OwnerDashboardPage() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Performa Gerai ({outletRows.length})</h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Klik salah satu gerai untuk langsung melihat daftar transaksinya</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Klik salah satu gerai untuk melihat ringkasan dan alur hari ini di gerai tersebut</p>
             </div>
             <Link href="/owner/transaksi" className="cursor-pointer text-xs font-semibold text-[#00529C] hover:underline dark:text-[#60B2FF]">
               Pilih per Gerai →
@@ -462,7 +464,7 @@ export default function OwnerDashboardPage() {
                   return (
                     <tr
                       key={row.outletId}
-                      onClick={() => (window.location.href = `/owner/transaksi?outletId=${row.outletId}`)}
+                      onClick={() => router.push(`/owner/gerai/${row.outletId}`)}
                       className="cursor-pointer transition-colors hover:bg-[#EBF4FC]/50 dark:hover:bg-slate-800/50"
                     >
                       <td className="py-3 pr-3">

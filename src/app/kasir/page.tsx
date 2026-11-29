@@ -3,19 +3,15 @@
 import { useEffect, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   Banknote,
   CreditCard,
-  FileText,
   Repeat,
-  Send,
-  Smartphone,
-  Wallet,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useKasirContext } from "@/components/layout/KasirContext";
 import { LinkasIllustration } from "@/components/linkas/LinkasBrand";
+import { mascotForProduct } from "@/lib/mascots";
 import {
   PAYMENT_METHOD_LABEL,
   CHANNEL_LABEL,
@@ -26,22 +22,6 @@ import {
   timeLabelWib,
 } from "@/lib/linkas/format";
 
-function productIcon(code: string) {
-  switch (code) {
-    case "TARIK_TUNAI":
-      return ArrowUpRight;
-    case "TRANSFER_BANK":
-      return Send;
-    case "SETOR_TUNAI":
-      return ArrowDownLeft;
-    case "TOPUP_EWALLET":
-      return Wallet;
-    case "BAYAR_TAGIHAN":
-      return FileText;
-    default:
-      return Smartphone;
-  }
-}
 
 /** SCR-02 Beranda kasir — port tab "kasir" prototype RapiUI. */
 export default function KasirHomePage() {
@@ -147,7 +127,6 @@ export default function KasirHomePage() {
 
         <div className="grid grid-cols-2 gap-3">
           {products.map((prod) => {
-            const Icon = productIcon(prod.code);
             const isOutflow = prod.cashFlowDirection === "OUTFLOW";
             const providers = providersFor(prod);
             return (
@@ -158,15 +137,15 @@ export default function KasirHomePage() {
                 className="flex min-h-[108px] cursor-pointer flex-col justify-between rounded-2xl border border-[#00529C]/10 bg-white p-4 text-left transition-colors hover:border-[#0066C0] dark:border-white/10 dark:bg-[#111C2E] dark:hover:border-[#3898F0]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                      isOutflow
-                        ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                        : "bg-[#EBF4FC] text-[#00529C] dark:bg-[#0E2A4F] dark:text-[#60B2FF]"
+                  <Image
+                    src={mascotForProduct(prod)}
+                    alt={`Ilustrasi ${prod.name}`}
+                    width={40}
+                    height={40}
+                    className={`h-10 w-10 shrink-0 rounded-xl border object-cover ${
+                      isOutflow ? "border-amber-200 dark:border-amber-500/30" : "border-[#00529C]/12 dark:border-white/12"
                     }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </span>
+                  />
                   <span className="font-mono text-[10px] font-semibold text-slate-400">
                     {CHANNEL_LABEL[prod.defaultChannel]}
                   </span>
