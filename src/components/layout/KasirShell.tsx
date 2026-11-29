@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import {
   Camera,
@@ -302,6 +303,33 @@ export function KasirShell({ children }: KasirShellProps) {
 
   // ----- Sheet transaksi -------------------------------------------------
   const [txSheetOpen, setTxSheetOpen] = useState(false);
+  // Nav HP lewat portal (butuh DOM) & disembunyikan saat keyboard HP terbuka.
+  const [portalReady, setPortalReady] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    setPortalReady(true);
+    const isTextField = (el: Element | null) =>
+      !!el &&
+      (el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        (el.tagName === "INPUT" &&
+          !["checkbox", "radio", "button", "submit", "file", "range"].includes((el as HTMLInputElement).type)) ||
+        (el as HTMLElement).isContentEditable);
+    const sync = () => {
+      const vv = window.visualViewport;
+      const shrunk = vv ? window.innerHeight - vv.height > 150 : false;
+      setKeyboardOpen(isTextField(document.activeElement) || shrunk);
+    };
+    const onFocusOut = () => window.setTimeout(sync, 60);
+    document.addEventListener("focusin", sync);
+    document.addEventListener("focusout", onFocusOut);
+    window.visualViewport?.addEventListener("resize", sync);
+    return () => {
+      document.removeEventListener("focusin", sync);
+      document.removeEventListener("focusout", onFocusOut);
+      window.visualViewport?.removeEventListener("resize", sync);
+    };
+  }, []);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<string>("");
   const [customProviderMode, setCustomProviderMode] = useState(false);
@@ -721,11 +749,74 @@ export function KasirShell({ children }: KasirShellProps) {
         : "kasir";
 
   const navItemClass = (tab: typeof activeTab) =>
-    `flex flex-col items-center justify-center gap-1 min-h-[44px] cursor-pointer transition-colors ${
+    `flex h-full flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${
       activeTab === tab
         ? "text-[#00529C] dark:text-[#60B2FF] font-semibold"
         : "text-slate-500 dark:text-slate-400"
     }`;
+  const navPillClass = (tab: typeof activeTab) =>
+    `inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+      activeTab === tab ? "bg-[#00529C]/12 dark:bg-[#60B2FF]/15" : ""
+    }`;
+
+  /**
+   * Nav bawah 5 slot. Varian "mobile" dirender ke <body> (portal) dengan
+   * position: fixed agar selalu menempel di dasar layar seperti aplikasi native
+   * dan tidak terpengaruh wrapper halaman; varian "frame" tetap absolute di
+   * dalam bingkai HP pada layar >= 640px.
+   */
+  const renderBottomNav = (variant: "mobile" | "frame") => (
+    <nav
+      aria-label="Navigasi bawah kasir"
+      className={
+        variant === "mobile"
+          ? "fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200/80 bg-white pb-[env(safe-area-inset-bottom)] dark:border-white/10 dark:bg-[#0D1A2F] sm:hidden"
+          : "absolute inset-x-0 bottom-0 z-30 hidden grid-cols-5 border-t border-slate-200/80 bg-white dark:border-white/10 dark:bg-[#0D1A2F] sm:grid"
+      }
+    >
+      <Link href="/kasir" aria-current={activeTab === "kasir" ? "page" : undefined} className={`h-16 ${navItemClass("kasir")}`}>
+        <span className={navPillClass("kasir")}>
+          <Receipt className="h-5 w-5" />
+        </span>
+        <span className="text-[10px] leading-none">Kasir</span>
+      </Link>
+
+      <Link href="/kasir/riwayat" aria-current={activeTab === "riwayat" ? "page" : undefined} className={`h-16 ${navItemClass("riwayat")}`}>
+        <span className={navPillClass("riwayat")}>
+          <History className="h-5 w-5" />
+        </span>
+        <span className="text-[10px] leading-none">Riwayat</span>
+      </Link>
+
+      <div className="relative flex h-16 flex-col items-center justify-center gap-1">
+        <button
+          type="button"
+          onClick={() => openTxSheet()}
+          aria-label="Buat transaksi baru"
+          className="absolute -top-[22px] left-1/2 flex h-14 w-14 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full bg-[#00529C] text-white shadow-[0_8px_20px_-6px_rgba(0,82,156,0.55)] ring-[6px] ring-white transition-transform duration-[120ms] active:scale-[0.94] dark:bg-[#0066C0] dark:ring-[#0D1A2F]"
+        >
+          <Plus className="h-6 w-6 stroke-[2.5]" />
+        </button>
+        <span aria-hidden="true" className="h-7" />
+        <span className="text-[10px] font-semibold leading-none text-[#00529C] dark:text-[#60B2FF]">Transaksi</span>
+      </div>
+
+      <Link href="/kasir/pengeluaran" aria-current={activeTab === "pengeluaran" ? "page" : undefined} className={`h-16 ${navItemClass("pengeluaran")}`}>
+        <span className={navPillClass("pengeluaran")}>
+          <Wallet className="h-5 w-5" />
+        </span>
+        <span className="text-[10px] leading-none">Pengeluaran</span>
+      </Link>
+
+      <Link href="/kasir/piutang" aria-current={activeTab === "piutang" ? "page" : undefined} className={`relative h-16 ${navItemClass("piutang")}`}>
+        <span className={`relative ${navPillClass("piutang")}`}>
+          <HandCoins className="h-5 w-5" />
+          {openReceivablesCount > 0 && <span className="absolute top-0.5 right-2 h-2 w-2 rounded-full bg-amber-500" />}
+        </span>
+        <span className="text-[10px] leading-none">Piutang</span>
+      </Link>
+    </nav>
+  );
 
   const providers = selectedProduct ? providersFor(selectedProduct) : [];
 
@@ -785,58 +876,10 @@ export function KasirShell({ children }: KasirShellProps) {
           </header>
 
           {/* Konten tab */}
-          <main className="flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:pb-28">{children}</main>
+          <main className="flex-1 space-y-4 px-4 py-4 pb-[calc(116px+env(safe-area-inset-bottom))] sm:overflow-y-auto sm:pb-28">{children}</main>
 
-          {/* Nav bawah 5 slot dengan tombol + di tengah */}
-          <nav
-            aria-label="Navigasi bawah kasir"
-            className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 items-center border-t pb-[env(safe-area-inset-bottom)] sm:absolute sm:h-[68px] sm:pb-0 border-white/80 bg-white/85 px-1 backdrop-blur-xl dark:border-white/10 dark:bg-[#0D1A2F]/88"
-          >
-            <Link href="/kasir" aria-current={activeTab === "kasir" ? "page" : undefined} className={navItemClass("kasir")}>
-              <Receipt className="h-5 w-5" />
-              <span className="text-[10px] leading-none">Kasir</span>
-            </Link>
-
-            <Link
-              href="/kasir/riwayat"
-              aria-current={activeTab === "riwayat" ? "page" : undefined}
-              className={navItemClass("riwayat")}
-            >
-              <History className="h-5 w-5" />
-              <span className="text-[10px] leading-none">Riwayat</span>
-            </Link>
-
-            <div className="-mt-6 flex flex-col items-center justify-center">
-              <button
-                type="button"
-                onClick={() => openTxSheet()}
-                aria-label="Buat transaksi baru"
-                className="linkas-bri-gradient flex h-14 w-14 cursor-pointer items-center justify-center rounded-2xl border-4 border-[#EEF5FD] text-white shadow-[0_10px_24px_-4px_rgba(0,82,156,0.5)] transition-transform active:scale-95 dark:border-[#091426]"
-              >
-                <Plus className="h-6 w-6 stroke-[2.5]" />
-              </button>
-              <span className="mt-1 text-[10px] font-semibold leading-none text-[#00529C] dark:text-[#60B2FF]">
-                Transaksi
-              </span>
-            </div>
-
-            <Link href="/kasir/pengeluaran" aria-current={activeTab === "pengeluaran" ? "page" : undefined} className={navItemClass("pengeluaran")}>
-              <Wallet className="h-5 w-5" />
-              <span className="text-[10px] leading-none">Pengeluaran</span>
-            </Link>
-
-            <Link
-              href="/kasir/piutang"
-              aria-current={activeTab === "piutang" ? "page" : undefined}
-              className={`relative ${navItemClass("piutang")}`}
-            >
-              <HandCoins className="h-5 w-5" />
-              <span className="text-[10px] leading-none">Piutang</span>
-              {openReceivablesCount > 0 && (
-                <span className="absolute top-1.5 right-3.5 h-2 w-2 rounded-full bg-amber-500" />
-              )}
-            </Link>
-          </nav>
+          {/* Nav bawah di dalam bingkai HP (desktop/tablet); di HP dirender lewat portal ke <body> */}
+          {renderBottomNav("frame")}
 
           {/* Sheet transaksi cepat */}
           {txSheetOpen && selectedProduct && (
@@ -1340,6 +1383,7 @@ export function KasirShell({ children }: KasirShellProps) {
       </div>
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+      {portalReady && !keyboardOpen && createPortal(renderBottomNav("mobile"), document.body)}
     </KasirContext.Provider>
   );
 }

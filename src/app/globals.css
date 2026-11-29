@@ -58,8 +58,14 @@ html {
   scroll-padding-bottom: calc(96px + var(--kb-inset));
 }
 
+/* Latar html/body disamakan dengan latar aplikasi (biru muda / navy) agar area
+   overscroll (bounce iOS) tidak memperlihatkan warna krem. */
+html,
 body {
-  background-color: var(--bg-canvas);
+  background-color: light-dark(#e4eefc, #050c19);
+}
+
+body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   accent-color: var(--accent-primary);
