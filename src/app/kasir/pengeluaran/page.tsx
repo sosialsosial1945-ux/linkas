@@ -3,13 +3,12 @@
 import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, HandCoins, Plus, Receipt } from "lucide-react";
-import { KasirShell } from "@/components/layout/KasirShell";
+import { useKasirContext } from "@/components/layout/KasirContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
 import { apiFetch, LinkKasApiError } from "@/lib/api/client";
 import { formatRupiah, formatWibTime } from "@/lib/utils";
 import type {
-  AuthUser,
   ListExpensesResponse,
   ListReceivablesResponse,
   ReceivableDto,
@@ -47,15 +46,20 @@ function receivableBadge(status: ReceivableDto["status"]) {
   return <StatusBadge tone="warning" label="Belum Lunas" />;
 }
 
-function KasirPengeluaranInner({ user }: { user: AuthUser }) {
+function KasirPengeluaranInner() {
+  const { user } = useKasirContext();
   const searchParams = useSearchParams();
-  const initialTab = searchParams.get("tab") === "piutang" ? "piutang" : "pengeluaran";
+  const urlTab = searchParams.get("tab") === "piutang" ? "piutang" : "pengeluaran";
   const prefillTxId = searchParams.get("sourceTxId") ?? "";
   const prefillTxNo = searchParams.get("txNumber") ?? "";
   const prefillAmount = Number.parseInt(searchParams.get("amount") ?? "0", 10) || 0;
   const prefillType = (searchParams.get("type") as ReceivableType | null) ?? "KASBON";
 
-  const [tab, setTab] = useState<"pengeluaran" | "piutang">(initialTab);
+  const [tab, setTab] = useState<"pengeluaran" | "piutang">(urlTab);
+
+  useEffect(() => {
+    setTab(urlTab);
+  }, [urlTab]);
   const [expenses, setExpenses] = useState<ListExpensesResponse | null>(null);
   const [receivables, setReceivables] = useState<ListReceivablesResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -679,16 +683,12 @@ function KasirPengeluaranInner({ user }: { user: AuthUser }) {
 
 export default function KasirPengeluaranPage() {
   return (
-    <KasirShell>
-      {(user) => (
-        <Suspense
-          fallback={
-            <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-          }
-        >
-          <KasirPengeluaranInner user={user} />
-        </Suspense>
-      )}
-    </KasirShell>
+    <Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
+      }
+    >
+      <KasirPengeluaranInner />
+    </Suspense>
   );
 }

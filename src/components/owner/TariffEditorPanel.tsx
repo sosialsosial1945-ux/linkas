@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { AlertCircle, Calculator, Edit3, Plus, Power } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { apiFetch, LinkKasApiError } from "@/lib/api/client";
@@ -328,9 +329,23 @@ export function TariffEditorPanel({ outlets, products, onNotify }: TariffEditorP
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div className="flex items-center gap-2">
-          <Calculator className="h-4 w-4" style={{ color: "var(--accent-primary)" }} aria-hidden="true" />
-          <h2 className="text-base font-bold">Simulasi tarif</h2>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Calculator className="h-4 w-4" style={{ color: "var(--accent-primary)" }} aria-hidden="true" />
+            <h2 className="text-base font-bold">Simulasi tarif</h2>
+          </div>
+          <div
+            className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border"
+            style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
+          >
+            <Image
+              src="/illustrations/atur-tarif.webp"
+              alt=""
+              width={44}
+              height={44}
+              className="h-full w-full object-cover"
+            />
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-4">

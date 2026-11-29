@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -8,23 +9,20 @@ import {
   ChevronRight,
   Clock3,
   Download,
-  Eye,
   FilterX,
   RefreshCw,
   Search,
   Undo2,
   X,
 } from "lucide-react";
-import { OwnerShell } from "@/components/layout/OwnerShell";
+import { useOwnerContext } from "@/components/layout/OwnerContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
 import { apiFetch, downloadCsvExport, LinkKasApiError } from "@/lib/api/client";
 import { formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils";
 import type {
   ListTransactionsResponse,
-  OutletDto,
   PaymentMethod,
-  ProductDto,
   TransactionDto,
   TxChannel,
   TxStatus,
@@ -57,12 +55,10 @@ function statusBadgeFor(status: TxStatus) {
 }
 
 function OwnerTransaksiInner() {
+  const { outlets, products } = useOwnerContext();
   const searchParams = useSearchParams();
   const tableCaptionId = useId();
   const slideTitleId = useId();
-
-  const [outlets, setOutlets] = useState<OutletDto[]>([]);
-  const [products, setProducts] = useState<ProductDto[]>([]);
 
   // Filter states (mendukung deep-link dari Dashboard SCR-06 & Command Palette)
   const [outletId, setOutletId] = useState(() => searchParams.get("outletId") ?? "");
@@ -104,19 +100,6 @@ function OwnerTransaksiInner() {
     if (paramEnd) setEndDate(paramEnd);
     setPage(1);
   }, [searchParams]);
-
-  // Muat master gerai & produk untuk dropdown filter
-  useEffect(() => {
-    Promise.all([
-      apiFetch<OutletDto[]>("/api/v1/outlets"),
-      apiFetch<ProductDto[]>("/api/v1/products?includeInactive=true"),
-    ])
-      .then(([oList, pList]) => {
-        setOutlets(oList);
-        setProducts(pList);
-      })
-      .catch(() => {});
-  }, []);
 
   const loadTransactions = useCallback(async () => {
     if (startDate && endDate && endDate < startDate) {
@@ -294,8 +277,14 @@ function OwnerTransaksiInner() {
         <div className="flex flex-wrap items-baseline gap-2">
           <h1 className="text-2xl font-bold leading-tight">Transaksi</h1>
           {outletId && (
-            <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-              · {activeOutletLabel}
+            <span
+              className="rounded-md px-2 py-0.5 text-xs font-semibold"
+              style={{
+                backgroundColor: "var(--accent-primary-soft)",
+                color: "var(--accent-primary)",
+              }}
+            >
+              {activeOutletLabel}
             </span>
           )}
         </div>
@@ -323,6 +312,55 @@ function OwnerTransaksiInner() {
             <span>{exporting ? "Menyiapkan…" : "Unduh CSV"}</span>
           </button>
         </div>
+      </div>
+
+      {/* Switcher Gerai 1-Ketuk: Keseluruhan vs Masing-Masing Gerai (Terpisah!) */}
+      <div
+        role="tablist"
+        aria-label="Pilih gerai"
+        className="flex gap-1.5 overflow-x-auto pb-1"
+        style={{ scrollbarWidth: "none" }}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={outletId === ""}
+          onClick={() => {
+            setOutletId("");
+            setPage(1);
+          }}
+          className="shrink-0 min-h-[38px] rounded-full border px-3.5 text-xs font-semibold transition-colors"
+          style={{
+            backgroundColor: outletId === "" ? "var(--accent-primary)" : "var(--bg-surface)",
+            borderColor: outletId === "" ? "var(--accent-primary)" : "var(--border-subtle)",
+            color: outletId === "" ? "#ffffff" : "var(--text-secondary)",
+          }}
+        >
+          Semua Gerai ({outlets.length || 6})
+        </button>
+        {outlets.map((o) => {
+          const active = outletId === o.id;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setOutletId(o.id);
+                setPage(1);
+              }}
+              className="shrink-0 min-h-[38px] rounded-full border px-3.5 text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor: active ? "var(--accent-primary)" : "var(--bg-surface)",
+                borderColor: active ? "var(--accent-primary)" : "var(--border-subtle)",
+                color: active ? "#ffffff" : "var(--text-secondary)",
+              }}
+            >
+              {o.code} · {o.name.replace(/^BRILink\s+/i, "")}
+            </button>
+          );
+        })}
       </div>
 
       {/* Filter Multi-Dimensi */}
@@ -634,9 +672,21 @@ function OwnerTransaksiInner() {
           className="rounded-3xl border p-8 text-center"
           style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
         >
+          <div
+            className="mx-auto mb-3 h-20 w-20 overflow-hidden rounded-2xl border"
+            style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
+          >
+            <Image
+              src="/illustrations/data-tidak-ditemukan.webp"
+              alt=""
+              width={80}
+              height={80}
+              className="h-full w-full object-cover"
+            />
+          </div>
           <h2 className="text-base font-bold">Belum ada transaksi</h2>
           <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
-            Tidak ada transaksi yang cocok dengan filter tanggal atau gerai pilihan Anda.
+            Tidak ada transaksi yang cocok dengan filter ini.
           </p>
         </div>
       ) : (
@@ -654,14 +704,11 @@ function OwnerTransaksiInner() {
             <table className="lk-table lk-table-stackable">
               <thead>
                 <tr>
-                  <th scope="col">No. Transaksi</th>
-                  <th scope="col">Gerai & Pegawai</th>
-                  <th scope="col">Produk</th>
-                  <th scope="col">Metode</th>
-                  <th scope="col">Total</th>
-                  <th scope="col">Laba Bersih</th>
+                  <th scope="col">Transaksi</th>
+                  <th scope="col">Nominal</th>
+                  <th scope="col">Laba</th>
+                  <th scope="col">{outletId ? "Pegawai" : "Gerai"}</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Rincian</th>
                 </tr>
               </thead>
               <tbody>
@@ -672,42 +719,36 @@ function OwnerTransaksiInner() {
                     className="cursor-pointer"
                   >
                     <th scope="row">
-                      <span className="tabular-rupiah block text-xs font-bold">
-                        {tx.txNumber}
+                      <span className="block text-sm font-bold leading-snug">
+                        {tx.productName}
                       </span>
                       <span className="block text-[11px] font-normal" style={{ color: "var(--text-muted)" }}>
-                        {formatWibDate(tx.businessDate)} · {formatWibTime(tx.createdAt)}
-                      </span>
-                    </th>
-                    <td data-label="Gerai & Pegawai">
-                      <div className="min-w-0 max-w-[180px] sm:text-left">
-                        <p className="truncate text-xs font-semibold">{tx.outletName}</p>
-                        <p className="mt-0.5 flex items-center justify-end gap-1.5 text-[11px] sm:justify-start" style={{ color: "var(--text-muted)" }}>
-                          <span className="tabular-rupiah shrink-0 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-semibold">
-                            {tx.userCode}
-                          </span>
-                          <span className="truncate">{tx.userName}</span>
-                        </p>
-                      </div>
-                    </td>
-                    <td data-label="Produk">
-                      <span className="block text-xs font-semibold">{tx.productName}</span>
-                      <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        {formatWibDate(tx.businessDate)} · {formatWibTime(tx.createdAt)} ·{" "}
                         {CHANNEL_LABELS[tx.channel]}
                       </span>
-                    </td>
-                    <td data-label="Metode" className="text-xs font-medium">
-                      {PAYMENT_LABELS[tx.paymentMethod]}
-                    </td>
-                    <td data-label="Total" className="tabular-rupiah text-xs font-bold">
-                      {formatRupiah(tx.totalAmount)}
+                      {tx.note && (
+                        <span
+                          className="mt-0.5 block max-w-[260px] truncate text-[11px] font-normal"
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          {tx.note}
+                        </span>
+                      )}
+                    </th>
+                    <td data-label="Nominal">
+                      <span className="tabular-rupiah block text-xs font-bold">
+                        {formatRupiah(tx.totalAmount)}
+                      </span>
+                      <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>
+                        {PAYMENT_LABELS[tx.paymentMethod]}
+                      </span>
                     </td>
                     <td
-                      data-label="Laba Bersih"
+                      data-label="Laba"
                       className="tabular-rupiah text-xs font-bold"
                       style={{ color: "var(--accent-primary)" }}
                     >
-                      {formatRupiah(tx.netProfit)}
+                      +{formatRupiah(tx.netProfit)}
                       {tx.isProfitOverridden && (
                         <span
                           className="ml-1.5 rounded px-1 py-0.5 text-[10px] font-semibold"
@@ -720,26 +761,24 @@ function OwnerTransaksiInner() {
                         </span>
                       )}
                     </td>
-                    <td data-label="Status">{statusBadgeFor(tx.status)}</td>
-                    <td data-label="Rincian">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openInspector(tx);
-                        }}
-                        aria-label={`Lihat rincian ${tx.txNumber}`}
-                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold"
-                        style={{
-                          backgroundColor: "var(--bg-elevated)",
-                          borderColor: "var(--border-subtle)",
-                          color: "var(--text-secondary)",
-                        }}
-                      >
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Detail</span>
-                      </button>
+                    <td data-label={outletId ? "Pegawai" : "Gerai"}>
+                      {outletId ? (
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold">{tx.userName}</p>
+                          <p className="tabular-rupiah text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            {tx.userCode}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="min-w-0 max-w-[190px] sm:text-left">
+                          <p className="truncate text-xs font-semibold">{tx.outletName}</p>
+                          <p className="truncate text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            {tx.userName}
+                          </p>
+                        </div>
+                      )}
                     </td>
+                    <td data-label="Status">{statusBadgeFor(tx.status)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1017,16 +1056,12 @@ function OwnerTransaksiInner() {
 
 export default function OwnerTransaksiPage() {
   return (
-    <OwnerShell>
-      {() => (
-        <Suspense
-          fallback={
-            <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-          }
-        >
-          <OwnerTransaksiInner />
-        </Suspense>
-      )}
-    </OwnerShell>
+    <Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
+      }
+    >
+      <OwnerTransaksiInner />
+    </Suspense>
   );
 }

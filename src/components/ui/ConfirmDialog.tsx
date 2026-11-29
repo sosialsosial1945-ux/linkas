@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import Image from "next/image";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   destructive?: boolean;
   busy?: boolean;
+  mascotSrc?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -28,6 +30,7 @@ export function ConfirmDialog({
   cancelLabel = "Batal",
   destructive = false,
   busy = false,
+  mascotSrc,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -65,15 +68,36 @@ export function ConfirmDialog({
       }}
     >
       <div className="p-6">
-        <h1 id={titleId} className="text-lg font-bold leading-snug">
-          {title}
-        </h1>
-        <p
-          className="mt-2 text-sm leading-relaxed"
-          style={{ color: "var(--text-secondary)" }}
-        >
-          {description}
-        </p>
+        <div className="flex items-start gap-3.5">
+          {mascotSrc && (
+            <div
+              className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border"
+              style={{
+                backgroundColor: "var(--bg-mascot-frame)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              <Image
+                src={mascotSrc}
+                alt=""
+                width={56}
+                height={56}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 id={titleId} className="text-lg font-bold leading-snug">
+              {title}
+            </h1>
+            <p
+              className="mt-1.5 text-sm leading-relaxed"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {description}
+            </p>
+          </div>
+        </div>
         <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
           <button
             type="button"

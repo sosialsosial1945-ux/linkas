@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -9,17 +10,15 @@ import {
   ChevronRight,
   Download,
   RefreshCw,
-  ShieldCheck,
   XCircle,
 } from "lucide-react";
-import { OwnerShell } from "@/components/layout/OwnerShell";
+import { useOwnerContext } from "@/components/layout/OwnerContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
 import { apiFetch, downloadCsvExport, LinkKasApiError } from "@/lib/api/client";
 import { formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils";
 import type {
   ListVoidRequestsResponse,
-  OutletDto,
   VoidRequestDetailDto,
 } from "@/types/api";
 
@@ -42,11 +41,11 @@ function wibYmdOffset(daysBack: number): string {
 }
 
 function OwnerPembatalanInner() {
+  const { outlets } = useOwnerContext();
   const searchParams = useSearchParams();
   const initialTab: TabKey = searchParams.get("tab") === "archive" ? "archive" : "pending";
 
   const [tab, setTab] = useState<TabKey>(initialTab);
-  const [outlets, setOutlets] = useState<OutletDto[]>([]);
   const [outletId, setOutletId] = useState("");
   const [startDate, setStartDate] = useState(() => wibYmdOffset(29));
   const [endDate, setEndDate] = useState(() => wibYmdOffset(0));
@@ -78,12 +77,6 @@ function OwnerPembatalanInner() {
   const tabArchiveId = useId();
   const panelPendingId = useId();
   const panelArchiveId = useId();
-
-  useEffect(() => {
-    apiFetch<OutletDto[]>("/api/v1/outlets")
-      .then(setOutlets)
-      .catch(() => {});
-  }, []);
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -452,14 +445,21 @@ function OwnerPembatalanInner() {
               className="rounded-3xl border p-8 text-center"
               style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
             >
-              <ShieldCheck
-                className="mx-auto h-10 w-10"
-                style={{ color: "var(--status-success)" }}
-                aria-hidden="true"
-              />
-              <h2 className="mt-3 text-base font-bold">Semua pengajuan sudah ditinjau</h2>
+              <div
+                className="mx-auto mb-3 h-20 w-20 overflow-hidden rounded-2xl border"
+                style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
+              >
+                <Image
+                  src="/illustrations/target-tercapai.webp"
+                  alt=""
+                  width={80}
+                  height={80}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <h2 className="text-base font-bold">Semua pengajuan sudah ditinjau</h2>
               <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
-                Saat ini tidak ada transaksi yang menunggu persetujuan pembatalan.
+                Tidak ada transaksi yang menunggu persetujuan.
               </p>
             </div>
           ) : (
@@ -563,16 +563,28 @@ function OwnerPembatalanInner() {
       {/* Panel Tab 2: Arsip Permanen Dibatalkan (BR-07 & BR-09) */}
       {tab === "archive" && (
         <div id={panelArchiveId} role="tabpanel" aria-labelledby={tabArchiveId} className="space-y-3">
-          <p
-            className="rounded-2xl border px-4 py-2.5 text-xs"
+          <div
+            className="flex items-center gap-3 rounded-2xl border px-4 py-2.5 text-xs"
             style={{
               backgroundColor: "var(--bg-elevated)",
               borderColor: "var(--border-subtle)",
               color: "var(--text-secondary)",
             }}
           >
-            Arsip permanen — tidak dapat dihapus atau dikembalikan ke aktif.
-          </p>
+            <div
+              className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border"
+              style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
+            >
+              <Image
+                src="/illustrations/transaksi-dibatalkan.webp"
+                alt=""
+                width={40}
+                height={40}
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <p>Arsip permanen — tidak dapat dihapus atau dikembalikan ke aktif.</p>
+          </div>
 
           {error ? (
             <div
@@ -808,16 +820,12 @@ function OwnerPembatalanInner() {
 
 export default function OwnerPembatalanPage() {
   return (
-    <OwnerShell>
-      {() => (
-        <Suspense
-          fallback={
-            <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-          }
-        >
-          <OwnerPembatalanInner />
-        </Suspense>
-      )}
-    </OwnerShell>
+    <Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
+      }
+    >
+      <OwnerPembatalanInner />
+    </Suspense>
   );
 }

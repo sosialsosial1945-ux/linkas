@@ -302,16 +302,16 @@ export default function LoginPage() {
                   onClick={() => handleDemoLogin(acc.role)}
                   className="flex min-h-[54px] items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition-colors disabled:opacity-60"
                   style={{
-                    backgroundColor: isOwner ? "var(--accent-primary-soft)" : "var(--bg-elevated)",
-                    borderColor: isOwner ? "var(--accent-primary)" : "var(--border-strong)",
+                    backgroundColor: isOwner ? "var(--accent-primary-soft)" : "var(--accent-warm-soft)",
+                    borderColor: isOwner ? "var(--accent-primary)" : "var(--accent-warm)",
                     color: "var(--text-primary)",
                   }}
                 >
                   <span
                     className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                     style={{
-                      backgroundColor: isOwner ? "var(--accent-primary)" : "var(--bg-surface)",
-                      color: isOwner ? "#ffffff" : "var(--accent-primary)",
+                      backgroundColor: isOwner ? "var(--accent-primary)" : "var(--accent-warm)",
+                      color: "#ffffff",
                     }}
                   >
                     {isOwner ? (

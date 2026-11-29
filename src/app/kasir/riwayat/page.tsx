@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, Clock3, MessageCircle, RefreshCw, Search, ShieldAlert, Undo2 } from "lucide-react";
-import { KasirShell } from "@/components/layout/KasirShell";
 import { WhatsAppReceiptDialog } from "@/components/kasir/WhatsAppReceiptDialog";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
@@ -464,16 +463,12 @@ function KasirRiwayatInner() {
 
 export default function KasirRiwayatPage() {
   return (
-    <KasirShell>
-      {() => (
-        <Suspense
-          fallback={
-            <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-          }
-        >
-          <KasirRiwayatInner />
-        </Suspense>
-      )}
-    </KasirShell>
+    <Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
+      }
+    >
+      <KasirRiwayatInner />
+    </Suspense>
   );
 }

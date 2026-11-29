@@ -22,13 +22,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#166534",
+  themeColor: "#1D5693",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
 };
 
-const themeInitScript = `try{var s=localStorage.getItem("linkkas-color-scheme");document.querySelector('meta[name="color-scheme"]').content=s==="light"||s==="dark"?s:"light dark";}catch(e){}`;
+const themeInitScript = `try{var s=localStorage.getItem("linkkas-color-scheme");document.querySelector('meta[name="color-scheme"]').content=s==="dark"?"dark":"light";}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -38,7 +38,7 @@ export default function RootLayout({
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content="light dark" />
+        <meta name="color-scheme" content="light" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

@@ -162,8 +162,8 @@ pub async fn owner_dashboard_handler(
 
     let pool = state.require_db()?;
 
-    // 1. Agregasi KPI transaksi (hanya POSTED masuk total aktif; PENDING_VOID terpisah!)
-    let tx_kpi = sqlx::query_as::<_, TxKpiAggRow>(
+    // Jalankan 8 query agregasi secara paralel agar latensi dashboard minimal
+    let tx_kpi_fut = sqlx::query_as::<_, TxKpiAggRow>(
         "SELECT
             COUNT(*) FILTER (WHERE t.status = 'POSTED')::bigint AS active_tx_count,
             COALESCE(SUM(t.net_profit) FILTER (WHERE t.status = 'POSTED'), 0)::bigint AS gross_profit,
@@ -195,11 +195,9 @@ pub async fn owner_dashboard_handler(
     .bind(start_date)
     .bind(end_date)
     .bind(q.outlet_id)
-    .fetch_one(pool)
-    .await?;
+    .fetch_one(pool);
 
-    // 2. Pengeluaran aktif (Gerai vs Pusat — Invarian 2.4 #2)
-    let exp_kpi = sqlx::query_as::<_, ExpenseKpiAggRow>(
+    let exp_kpi_fut = sqlx::query_as::<_, ExpenseKpiAggRow>(
         "SELECT
             COALESCE(SUM(amount) FILTER (WHERE outlet_id IS NOT NULL AND ($3::uuid IS NULL OR outlet_id = $3)), 0)::bigint AS outlet_expense,
             COALESCE(SUM(amount) FILTER (WHERE outlet_id IS NULL AND $3::uuid IS NULL), 0)::bigint AS central_expense
@@ -211,11 +209,9 @@ pub async fn owner_dashboard_handler(
     .bind(start_date)
     .bind(end_date)
     .bind(q.outlet_id)
-    .fetch_one(pool)
-    .await?;
+    .fetch_one(pool);
 
-    // Pelunasan piutang tunai dalam periode (BR-18)
-    let rec_cash_in: i64 = sqlx::query_scalar(
+    let rec_cash_in_fut = sqlx::query_scalar::<_, i64>(
         "SELECT COALESCE(SUM(rp.amount), 0)::bigint
          FROM receivable_payments rp
          INNER JOIN receivables r ON r.id = rp.receivable_id
@@ -227,11 +223,9 @@ pub async fn owner_dashboard_handler(
     .bind(start_date)
     .bind(end_date)
     .bind(q.outlet_id)
-    .fetch_one(pool)
-    .await?;
+    .fetch_one(pool);
 
-    // Total Uang Belum Kembali aktif saat ini (BR-17)
-    let rec_kpi = sqlx::query_as::<_, ReceivableKpiAggRow>(
+    let rec_kpi_fut = sqlx::query_as::<_, ReceivableKpiAggRow>(
         "SELECT
             COUNT(*)::bigint AS open_count,
             COALESCE(SUM(amount - paid_amount), 0)::bigint AS open_amount
@@ -240,16 +234,9 @@ pub async fn owner_dashboard_handler(
            AND ($1::uuid IS NULL OR outlet_id = $1)",
     )
     .bind(q.outlet_id)
-    .fetch_one(pool)
-    .await?;
+    .fetch_one(pool);
 
-    let total_expense = exp_kpi.outlet_expense + exp_kpi.central_expense;
-    let net_business_profit = tx_kpi.gross_profit - total_expense;
-    let physical_cash_in = tx_kpi.tx_physical_cash_in + rec_cash_in;
-    let physical_cash_out = tx_kpi.tx_physical_cash_out + exp_kpi.outlet_expense;
-
-    // 3. Perbandingan per Gerai (Invarian 2.4 #1)
-    let by_outlet = sqlx::query_as::<_, OutletReportRow>(
+    let by_outlet_fut = sqlx::query_as::<_, OutletReportRow>(
         "WITH tx_agg AS (
             SELECT outlet_id,
                    COUNT(*) FILTER (WHERE status = 'POSTED')::bigint AS tx_count,
@@ -299,11 +286,9 @@ pub async fn owner_dashboard_handler(
     .bind(start_date)
     .bind(end_date)
     .bind(q.outlet_id)
-    .fetch_all(pool)
-    .await?;
+    .fetch_all(pool);
 
-    // 4. Rincian per Metode Bayar (khusus POSTED — Invarian 2.4 #4)
-    let by_payment_method = sqlx::query_as::<_, PaymentMethodReportRow>(
+    let by_payment_method_fut = sqlx::query_as::<_, PaymentMethodReportRow>(
         "SELECT payment_method AS method,
                 COUNT(*)::bigint AS count,
                 COALESCE(SUM(total_amount), 0)::bigint AS total_amount
@@ -318,11 +303,9 @@ pub async fn owner_dashboard_handler(
     .bind(start_date)
     .bind(end_date)
     .bind(q.outlet_id)
-    .fetch_all(pool)
-    .await?;
+    .fetch_all(pool);
 
-    // 5. Produk Paling Menguntungkan
-    let by_product = sqlx::query_as::<_, ProductReportRow>(
+    let by_product_fut = sqlx::query_as::<_, ProductReportRow>(
         "SELECT p.id AS product_id,
                 p.code,
                 p.name,
@@ -343,11 +326,9 @@ pub async fn owner_dashboard_handler(
     .bind(start_date)
     .bind(end_date)
     .bind(q.outlet_id)
-    .fetch_all(pool)
-    .await?;
+    .fetch_all(pool);
 
-    // 6. Tren Harian Laba Bersih
-    let daily_trend = sqlx::query_as::<_, DailyTrendRow>(
+    let daily_trend_fut = sqlx::query_as::<_, DailyTrendRow>(
         "WITH tx_days AS (
             SELECT business_date AS dt,
                    COUNT(*)::bigint AS tx_count,
@@ -390,8 +371,32 @@ pub async fn owner_dashboard_handler(
     .bind(start_date)
     .bind(end_date)
     .bind(q.outlet_id)
-    .fetch_all(pool)
-    .await?;
+    .fetch_all(pool);
+
+    let (
+        tx_kpi,
+        exp_kpi,
+        rec_cash_in,
+        rec_kpi,
+        by_outlet,
+        by_payment_method,
+        by_product,
+        daily_trend,
+    ) = tokio::try_join!(
+        tx_kpi_fut,
+        exp_kpi_fut,
+        rec_cash_in_fut,
+        rec_kpi_fut,
+        by_outlet_fut,
+        by_payment_method_fut,
+        by_product_fut,
+        daily_trend_fut,
+    )?;
+
+    let total_expense = exp_kpi.outlet_expense + exp_kpi.central_expense;
+    let net_business_profit = tx_kpi.gross_profit - total_expense;
+    let physical_cash_in = tx_kpi.tx_physical_cash_in + rec_cash_in;
+    let physical_cash_out = tx_kpi.tx_physical_cash_out + exp_kpi.outlet_expense;
 
     let response = DashboardReportResponse {
         start_date,

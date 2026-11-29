@@ -12,16 +12,16 @@ import {
   RefreshCw,
   Repeat2,
   Search,
-  Wallet,
 } from "lucide-react";
-import { KasirShell } from "@/components/layout/KasirShell";
+import { useKasirContext } from "@/components/layout/KasirContext";
 import { apiFetch, LinkKasApiError } from "@/lib/api/client";
+import { mascotForProduct } from "@/lib/mascots";
 import { formatRupiah, formatWibDate } from "@/lib/utils";
-import type { AuthUser, KasirTodaySummaryResponse, ProductDto } from "@/types/api";
+import type { KasirTodaySummaryResponse } from "@/types/api";
 
-function KasirHomeContent({ user }: { user: AuthUser }) {
+export default function KasirHomePage() {
+  const { user, products } = useKasirContext();
   const [summary, setSummary] = useState<KasirTodaySummaryResponse | null>(null);
-  const [products, setProducts] = useState<ProductDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -32,12 +32,10 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
     setError(null);
     try {
       const outletParam = user.outletId ? `?outletId=${user.outletId}` : "";
-      const [sumRes, prodRes] = await Promise.all([
-        apiFetch<KasirTodaySummaryResponse>(`/api/v1/kasir/today-summary${outletParam}`),
-        apiFetch<ProductDto[]>("/api/v1/products"),
-      ]);
+      const sumRes = await apiFetch<KasirTodaySummaryResponse>(
+        `/api/v1/kasir/today-summary${outletParam}`
+      );
       setSummary(sumRes);
-      setProducts(prodRes);
     } catch (err) {
       setError(
         err instanceof LinkKasApiError
@@ -90,7 +88,7 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
           style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
         >
           <Image
-            src="/illustrations/tidak-ada-internet.webp"
+            src="/illustrations/tanpa-internet.webp"
             alt="Ilustrasi gangguan koneksi LinKas"
             width={80}
             height={80}
@@ -138,12 +136,32 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
         className="rounded-3xl border p-5 shadow-sm"
         style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-              {formatWibDate(`${summary.businessDate}T12:00:00+07:00`)}
-            </p>
-            <h1 className="mt-0.5 text-xl font-bold leading-snug">{summary.outletName}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border"
+              style={{
+                backgroundColor: "var(--bg-mascot-frame)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              <Image
+                src="/illustrations/catat-transaksi.webp"
+                alt=""
+                width={48}
+                height={48}
+                className="h-full w-full object-cover"
+                priority
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+                {formatWibDate(`${summary.businessDate}T12:00:00+07:00`)}
+              </p>
+              <h1 className="mt-0.5 truncate text-lg font-bold leading-snug">
+                {summary.outletName}
+              </h1>
+            </div>
           </div>
           <button
             type="button"
@@ -281,28 +299,43 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
             <Link
               key={product.id}
               href={`/kasir/transaksi-baru?productId=${product.id}`}
-              className="flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 transition-colors hover:border-[var(--accent-primary)]"
+              className="flex min-h-[76px] items-center gap-2.5 rounded-2xl border p-3 transition-colors hover:border-[var(--accent-primary)]"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",
               }}
             >
-              <div className="flex items-start justify-between gap-1.5">
-                <span className="text-sm font-bold leading-snug">{product.name}</span>
-                <Wallet
-                  className="mt-0.5 h-4 w-4 shrink-0"
+              <div
+                className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border"
+                style={{
+                  backgroundColor: "var(--bg-mascot-frame)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <Image
+                  src={mascotForProduct(product)}
+                  alt=""
+                  width={44}
+                  height={44}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="line-clamp-2 block text-xs font-bold leading-snug">
+                  {product.name}
+                </span>
+                <p
+                  className="mt-0.5 text-[11px] font-medium"
                   style={{
                     color:
                       product.cashFlowDirection === "OUTFLOW"
                         ? "var(--accent-warm)"
-                        : "var(--accent-primary)",
+                        : "var(--accent-cyan)",
                   }}
-                  aria-hidden="true"
-                />
+                >
+                  {product.cashFlowDirection === "OUTFLOW" ? "Kas keluar" : "Kas masuk"}
+                </p>
               </div>
-              <p className="mt-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {product.cashFlowDirection === "OUTFLOW" ? "Kas keluar" : "Kas masuk"}
-              </p>
             </Link>
           ))}
         </div>
@@ -335,8 +368,4 @@ function KasirHomeContent({ user }: { user: AuthUser }) {
       </section>
     </div>
   );
-}
-
-export default function KasirHomePage() {
-  return <KasirShell>{(user) => <KasirHomeContent user={user} />}</KasirShell>;
 }

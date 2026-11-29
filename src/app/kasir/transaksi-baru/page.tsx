@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -10,18 +11,17 @@ import {
   Delete,
   Sparkles,
 } from "lucide-react";
-import { KasirShell } from "@/components/layout/KasirShell";
+import { useKasirContext } from "@/components/layout/KasirContext";
 import { ReceiptScannerCard } from "@/components/kasir/ReceiptScannerCard";
 import { WhatsAppReceiptDialog } from "@/components/kasir/WhatsAppReceiptDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
 import { apiFetch, createIdempotencyKey, LinkKasApiError } from "@/lib/api/client";
+import { mascotForProduct } from "@/lib/mascots";
 import { formatRupiah } from "@/lib/utils";
 import type {
-  AuthUser,
   ParseReceiptResponse,
   PaymentMethod,
-  ProductDto,
   ProfitQuoteDto,
   TransactionDto,
   TxChannel,
@@ -67,15 +67,15 @@ function calcModeBadgeLabel(mode: ProfitQuoteDto["calcMode"]): string {
   return "Tarif Manual";
 }
 
-function NewTransactionInner({ user }: { user: AuthUser }) {
+function NewTransactionInner() {
+  const { user, products } = useKasirContext();
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialProductId = searchParams.get("productId") ?? "";
   const initialChannel = (searchParams.get("channel") as TxChannel | null) ?? "EDC_FISIK";
   const initialMethod = (searchParams.get("paymentMethod") as PaymentMethod | null) ?? "CASH";
 
-  const [products, setProducts] = useState<ProductDto[]>([]);
-  const [productId, setProductId] = useState(initialProductId);
+  const [productId, setProductId] = useState(initialProductId || (products[0]?.id ?? ""));
   const [channel, setChannel] = useState<TxChannel>(initialChannel);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialMethod);
   const [principal, setPrincipal] = useState<number>(0);
@@ -111,17 +111,10 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
   }, []);
 
   useEffect(() => {
-    apiFetch<ProductDto[]>("/api/v1/products")
-      .then((list) => {
-        setProducts(list);
-        if (!initialProductId && list[0]) {
-          setProductId(list[0].id);
-        }
-      })
-      .catch(() => {
-        setErrorMsg("Gagal memuat daftar produk. Muat ulang halaman, ya.");
-      });
-  }, [initialProductId]);
+    if (!productId && products[0]) {
+      setProductId(products[0].id);
+    }
+  }, [productId, products]);
 
   const selectedProduct = useMemo(
     () => products.find((p) => p.id === productId) ?? null,
@@ -320,26 +313,45 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
           className="space-y-3.5 rounded-3xl border p-4"
           style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
         >
-          <div>
-            <label htmlFor="tx-product" className="mb-1.5 block text-xs font-semibold">
-              Produk
-            </label>
-            <select
-              key={products.length > 0 ? "loaded" : "empty"}
-              id="tx-product"
-              value={productId}
-              onChange={(e) => {
-                setProductId(e.target.value);
-                setProfitOverridden(false);
-              }}
-              className="lk-input"
-            >
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-3">
+            {selectedProduct && (
+              <div
+                className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border"
+                style={{
+                  backgroundColor: "var(--bg-mascot-frame)",
+                  borderColor: "var(--border-subtle)",
+                }}
+              >
+                <Image
+                  src={mascotForProduct(selectedProduct)}
+                  alt=""
+                  width={48}
+                  height={48}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <label htmlFor="tx-product" className="mb-1 block text-xs font-semibold">
+                Produk
+              </label>
+              <select
+                key={products.length > 0 ? "loaded" : "empty"}
+                id="tx-product"
+                value={productId}
+                onChange={(e) => {
+                  setProductId(e.target.value);
+                  setProfitOverridden(false);
+                }}
+                className="lk-input"
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>
@@ -614,16 +626,12 @@ function NewTransactionInner({ user }: { user: AuthUser }) {
 
 export default function KasirNewTransactionPage() {
   return (
-    <KasirShell>
-      {(user) => (
-        <Suspense
-          fallback={
-            <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-          }
-        >
-          <NewTransactionInner user={user} />
-        </Suspense>
-      )}
-    </KasirShell>
+    <Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
+      }
+    >
+      <NewTransactionInner />
+    </Suspense>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
@@ -11,7 +12,7 @@ import {
   RefreshCw,
   Undo2,
 } from "lucide-react";
-import { OwnerShell } from "@/components/layout/OwnerShell";
+import { useOwnerContext } from "@/components/layout/OwnerContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
 import { apiFetch, downloadCsvExport, LinkKasApiError } from "@/lib/api/client";
@@ -21,7 +22,6 @@ import type {
   ExpenseDto,
   ListExpensesResponse,
   ListReceivablesResponse,
-  OutletDto,
   ReceivableDto,
   ReceivableStatus,
   ReceivableType,
@@ -74,11 +74,11 @@ function receivableBadge(status: ReceivableStatus) {
 }
 
 function OwnerPengeluaranInner() {
+  const { outlets } = useOwnerContext();
   const searchParams = useSearchParams();
   const initialTab: TabKey = searchParams.get("tab") === "piutang" ? "piutang" : "pengeluaran";
 
   const [tab, setTab] = useState<TabKey>(initialTab);
-  const [outlets, setOutlets] = useState<OutletDto[]>([]);
 
   // Filter Pengeluaran & P&L
   const [startDate, setStartDate] = useState(() => wibYmdOffset(29));
@@ -148,14 +148,9 @@ function OwnerPengeluaranInner() {
   const writeOffTitleId = useId();
 
   useEffect(() => {
-    apiFetch<OutletDto[]>("/api/v1/outlets")
-      .then((list) => {
-        setOutlets(list);
-        const firstActive = list.find((o) => o.isActive);
-        if (firstActive) setRecOutletId((curr) => curr || firstActive.id);
-      })
-      .catch(() => {});
-  }, []);
+    const firstActive = outlets.find((o) => o.isActive);
+    if (firstActive) setRecOutletId((curr) => curr || firstActive.id);
+  }, [outlets]);
 
   const loadData = useCallback(async () => {
     if (endDate < startDate) {
@@ -569,18 +564,32 @@ function OwnerPengeluaranInner() {
                 </p>
               </div>
               <div
-                className="rounded-2xl border p-4"
+                className="flex items-center justify-between gap-2 rounded-2xl border p-4"
                 style={{
                   backgroundColor: "var(--accent-primary-soft)",
                   borderColor: "color-mix(in srgb, var(--accent-primary) 25%, transparent)",
                 }}
               >
-                <p className="text-[11px] font-semibold" style={{ color: "var(--accent-primary)" }}>
-                  Laba bersih
-                </p>
-                <p className="tabular-rupiah mt-1 text-base font-bold" style={{ color: "var(--accent-primary)" }}>
-                  {formatRupiah(dashboard.kpi.netBusinessProfit)}
-                </p>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold" style={{ color: "var(--accent-primary)" }}>
+                    Laba bersih
+                  </p>
+                  <p className="tabular-rupiah mt-1 text-base font-bold" style={{ color: "var(--accent-primary)" }}>
+                    {formatRupiah(dashboard.kpi.netBusinessProfit)}
+                  </p>
+                </div>
+                <div
+                  className="hidden h-11 w-11 shrink-0 overflow-hidden rounded-xl border sm:block"
+                  style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
+                >
+                  <Image
+                    src="/illustrations/laporan-bulanan.webp"
+                    alt=""
+                    width={44}
+                    height={44}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
               </div>
             </section>
           )}
@@ -1389,16 +1398,12 @@ function OwnerPengeluaranInner() {
 
 export default function OwnerPengeluaranPage() {
   return (
-    <OwnerShell>
-      {() => (
-        <Suspense
-          fallback={
-            <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-          }
-        >
-          <OwnerPengeluaranInner />
-        </Suspense>
-      )}
-    </OwnerShell>
+    <Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
+      }
+    >
+      <OwnerPengeluaranInner />
+    </Suspense>
   );
 }

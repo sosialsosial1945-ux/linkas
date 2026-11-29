@@ -11,12 +11,7 @@ export function ThemeToggle() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem("linkkas-color-scheme");
-      if (saved === "light" || saved === "dark") {
-        setScheme(saved);
-        return;
-      }
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      setScheme(prefersDark ? "dark" : "light");
+      setScheme(saved === "dark" ? "dark" : "light");
     } catch {
       // ignore storage errors
     }

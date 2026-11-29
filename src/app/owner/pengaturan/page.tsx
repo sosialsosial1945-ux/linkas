@@ -13,7 +13,7 @@ import {
   Star,
   UserX,
 } from "lucide-react";
-import { OwnerShell } from "@/components/layout/OwnerShell";
+import { useOwnerContext } from "@/components/layout/OwnerContext";
 import { TariffEditorPanel } from "@/components/owner/TariffEditorPanel";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -21,7 +21,6 @@ import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
 import { apiFetch, LinkKasApiError } from "@/lib/api/client";
 import { formatRupiah, formatWibDate, formatWibTime } from "@/lib/utils";
 import type {
-  AuthUser,
   CashFlowDirection,
   ListAuditLogsResponse,
   OutletDto,
@@ -72,7 +71,8 @@ function formatInputDigits(n: number): string {
   return n ? n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") : "";
 }
 
-function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
+export default function OwnerPengaturanPage() {
+  const { user: currentUser, refreshOutlets } = useOwnerContext();
   const [tab, setTab] = useState<SettingsTab>("gerai");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const baseId = useId();
@@ -138,6 +138,7 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
       setOutlets(oList);
       setUsers(uList);
       setProducts(pList);
+      refreshOutlets();
       const firstActive = oList.find((o) => o.isActive);
       if (firstActive) setUOutletId((curr) => curr || firstActive.id);
     } catch (err) {
@@ -150,7 +151,7 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
     } finally {
       setLoading(false);
     }
-  }, [notify]);
+  }, [notify, refreshOutlets]);
 
   const loadAudit = useCallback(async () => {
     try {
@@ -1229,8 +1230,4 @@ function PengaturanContent({ currentUser }: { currentUser: AuthUser }) {
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
-}
-
-export default function OwnerPengaturanPage() {
-  return <OwnerShell>{(user) => <PengaturanContent currentUser={user} />}</OwnerShell>;
 }

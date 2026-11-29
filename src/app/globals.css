@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --kb-inset: 0px;
 
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -11,36 +11,39 @@
     color-scheme: light;
   }
 
-  /* Warm Alabaster Light / Espresso Charcoal Dark (docs/04 section 4.4) */
-  --bg-canvas: light-dark(#f5f2eb, #111412);
-  --bg-surface: light-dark(#ffffff, #191d1a);
-  --bg-elevated: light-dark(#faf8f3, #212622);
-  --bg-subtle: light-dark(#ece8df, #252b26);
-  --bg-mascot-frame: light-dark(#faf6ef, #262a24);
+  /* LinKas Brand Palette — Warm Cream Paper + Cobalt Denim Blue + Sky Cyan + Tangerine Orange */
+  --bg-canvas: light-dark(#f7f3ea, #0d1522);
+  --bg-surface: light-dark(#ffffff, #142033);
+  --bg-elevated: light-dark(#fbf8f1, #1b2a42);
+  --bg-subtle: light-dark(#ebe4d6, #223452);
+  --bg-mascot-frame: light-dark(#f6f0e4, #f3ede0);
 
-  --text-primary: light-dark(#1a1e1b, #f3f0e9);
-  --text-secondary: light-dark(#4d554f, #b3b9b0);
-  --text-muted: light-dark(#6d756f, #8a9289);
+  --text-primary: light-dark(#162436, #f1f5fa);
+  --text-secondary: light-dark(#47586e, #aebfd6);
+  --text-muted: light-dark(#697b92, #8298b5);
 
-  --border-subtle: light-dark(#e4dfd4, #2b312c);
-  --border-strong: light-dark(#d4cec0, #3a423c);
+  --border-subtle: light-dark(#e4ddce, #243652);
+  --border-strong: light-dark(#cfc6b3, #354d73);
 
-  /* Deep Forest Green primary CTA (WCAG 7.13:1 on white) + Terracotta accent */
-  --accent-primary: light-dark(#166534, #1f7a46);
-  --accent-primary-hover: light-dark(#14532d, #258f53);
+  /* LinKas Cobalt Blue primary CTA + Cyan secondary + Tangerine warm accent */
+  --accent-primary: light-dark(#1d5693, #3a82d6);
+  --accent-primary-hover: light-dark(#164476, #4b91e2);
   --accent-primary-text: #ffffff;
-  --accent-primary-soft: light-dark(#e8f5ec, #143224);
+  --accent-primary-soft: light-dark(#e8f1fb, #172e4d);
 
-  --accent-warm: light-dark(#c96a2b, #e8965a);
-  --accent-warm-soft: light-dark(#fbf0e6, #332216);
+  --accent-cyan: light-dark(#158fad, #38bce0);
+  --accent-cyan-soft: light-dark(#e6f6fa, #12303c);
+
+  --accent-warm: light-dark(#d96b1f, #f2994a);
+  --accent-warm-soft: light-dark(#fef1e5, #332114);
 
   /* Semantic Status Badges (non-clickable, icon + text) */
-  --status-success: light-dark(#15803d, #4ade9b);
-  --status-success-soft: light-dark(#e8f5ec, #143224);
-  --status-warning: light-dark(#b45309, #f2b14e);
-  --status-warning-soft: light-dark(#fef3e2, #332510);
-  --status-danger: light-dark(#b91c1c, #f0736a);
-  --status-danger-soft: light-dark(#fdecec, #361b1a);
+  --status-success: light-dark(#157a4b, #34d399);
+  --status-success-soft: light-dark(#e8f6ef, #113026);
+  --status-warning: light-dark(#b85d0e, #f5b041);
+  --status-warning-soft: light-dark(#fef3e2, #332410);
+  --status-danger: light-dark(#c02b2b, #f87171);
+  --status-danger-soft: light-dark(#fdecec, #361a1c);
 }
 
 @theme inline {
@@ -78,7 +81,7 @@ li {
 }
 
 /* Fallback for browsers without accent-color (modern-web-guidance: brand-consistent-forms) */
-@supports not (accent-color: #166534) {
+@supports not (accent-color: #1d5693) {
   .lk-radio-tile input[type="radio"] {
     appearance: none;
     width: 18px;
@@ -322,7 +325,7 @@ dialog.lk-slideover::backdrop {
   display: flex;
 }
 
-/* Primary & Secondary CTA Buttons (docs/04 §4.9: solid #166534, >= 48px) */
+/* Primary & Secondary CTA Buttons (LinKas Cobalt Blue, >= 48px) */
 .lk-btn-primary {
   display: inline-flex;
   align-items: center;
