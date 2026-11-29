@@ -8,6 +8,13 @@
       "when": 1795868052366,
       "tag": "0000_initial_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795946493547,
+      "tag": "0001_tier_step_tariff_provider",
+      "breakpoints": true
     }
   ]
 }

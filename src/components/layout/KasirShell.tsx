@@ -1,42 +1,163 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { HandCoins, History, Home, LogOut, Plus, Receipt, ShieldAlert } from "lucide-react";
-import { apiFetch, LinkKasApiError } from "@/lib/api/client";
-import type { AuthUser, ProductDto } from "@/types/api";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { BrandLogo } from "@/components/ui/BrandLogo";
-import { KasirContext } from "@/components/layout/KasirContext";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  CheckCircle2,
+  HandCoins,
+  History,
+  LogOut,
+  Moon,
+  Plus,
+  Receipt,
+  ShieldAlert,
+  Sun,
+  Wallet,
+  X,
+} from "lucide-react";
+import { apiFetch, createIdempotencyKey, LinkKasApiError } from "@/lib/api/client";
+import { toBusinessDate } from "@/lib/domain/business-date";
+import {
+  CHANNEL_LABEL,
+  CHANNEL_OPTIONS,
+  PAYMENT_METHOD_LABEL,
+  PAYMENT_METHOD_OPTIONS,
+  formatRp,
+  formatTxTitle,
+  parseAmountInput,
+  productShortName,
+  providerLabelFor,
+  providersFor,
+} from "@/lib/linkas/format";
+import { useColorScheme } from "@/lib/linkas/theme";
+import type {
+  AuthUser,
+  ExpenseDto,
+  KasirTodaySummaryResponse,
+  ListExpensesResponse,
+  ListReceivablesResponse,
+  ListTransactionsResponse,
+  ListVoidRequestsResponse,
+  PaymentMethod,
+  ProductDto,
+  ProfitQuoteDto,
+  ReceivableDto,
+  TransactionDto,
+  TxChannel,
+} from "@/types/api";
+import { LinkasBrandLogo } from "@/components/linkas/LinkasBrand";
+import {
+  LinkasReceiptModal,
+  toReceiptTx,
+  type VoidNoteMap,
+} from "@/components/linkas/LinkasReceiptModal";
+import { ToastBanner, type ToastNotice } from "@/components/ui/ToastStack";
+import {
+  KasirContext,
+  type CreateExpenseInput,
+  type CreateReceivableInput,
+  type CreateTransactionInput,
+  type KasirContextValue,
+  type TxSheetPreset,
+} from "@/components/layout/KasirContext";
+
+const CANCEL_REASONS = [
+  "Salah nominal input",
+  "Salah bank / nomor rekening tujuan",
+  "Pelanggan batal sebelum proses",
+  "Duplikat pencatatan oleh kasir",
+];
+
+const PAY_METHOD_OPTIONS: { value: PaymentMethod; label: string }[] = [
+  { value: "CASH", label: "Tunai (masuk laci)" },
+  { value: "TRANSFER", label: "Transfer bank" },
+  { value: "QRIS", label: "QRIS" },
+];
+
+const PRINCIPAL_PRESETS = [100_000, 300_000, 500_000, 1_000_000, 2_000_000];
+
+interface FeePreview {
+  adminFee: number;
+  bankFee: number;
+  netProfit: number;
+  isInterbank: boolean;
+  loading: boolean;
+}
+
+const ZERO_FEE: FeePreview = { adminFee: 0, bankFee: 0, netProfit: 0, isInterbank: false, loading: false };
 
 interface KasirShellProps {
   children: React.ReactNode;
 }
 
+/**
+ * Cangkang portal kasir — port 1:1 dari `LinkasKasirView` prototype RapiUI
+ * (kontainer HP 430px, header kompak, nav bawah 5 slot dengan tombol `+`
+ * di tengah, sheet transaksi / batal / pelunasan, dan struk digital).
+ * Data berasal dari API Rust; tab menjadi route Next (`/kasir`, `/riwayat`,
+ * `/biaya`, `/piutang`).
+ */
 export function KasirShell({ children }: KasirShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { isDark, toggle: toggleTheme } = useColorScheme();
+
   const [user, setUser] = useState<AuthUser | null>(null);
   const [products, setProducts] = useState<ProductDto[]>([]);
+  const [summary, setSummary] = useState<KasirTodaySummaryResponse | null>(null);
+  const [transactions, setTransactions] = useState<TransactionDto[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseDto[]>([]);
+  const [receivables, setReceivables] = useState<ReceivableDto[]>([]);
+  const [voidNotes, setVoidNotes] = useState<VoidNoteMap>({});
   const [loading, setLoading] = useState(true);
-  const [logoutOpen, setLogoutOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [toast, setToast] = useState<ToastNotice | null>(null);
+  const toastId = useRef(0);
 
-  // Muat auth + produk SEKALI secara paralel di level layout (0 re-fetch saat pindah tab!)
+  const today = useMemo(() => toBusinessDate(), []);
+
+  const notify = useCallback((message: string, tone: ToastNotice["tone"] = "success") => {
+    toastId.current += 1;
+    setToast({ id: toastId.current, tone, message });
+  }, []);
+
+  const loadOutletData = useCallback(async () => {
+    const [sum, txs, exps, recs, voids] = await Promise.all([
+      apiFetch<KasirTodaySummaryResponse>("/api/v1/kasir/today-summary").catch(() => null),
+      apiFetch<ListTransactionsResponse>(
+        `/api/v1/transactions?startDate=${today}&endDate=${today}&pageSize=200`
+      ).catch(() => null),
+      apiFetch<ListExpensesResponse>(`/api/v1/expenses?startDate=${today}&endDate=${today}`).catch(
+        () => null
+      ),
+      apiFetch<ListReceivablesResponse>("/api/v1/receivables").catch(() => null),
+      apiFetch<ListVoidRequestsResponse>("/api/v1/void-requests?pageSize=100").catch(() => null),
+    ]);
+    setSummary(sum);
+    setTransactions(txs?.data ?? []);
+    setExpenses(exps?.data ?? []);
+    setReceivables(recs?.data ?? []);
+    const notes: VoidNoteMap = {};
+    for (const v of voids?.data ?? []) {
+      notes[v.transactionId] = { reason: v.reason, ownerNote: v.ownerNote };
+    }
+    setVoidNotes(notes);
+  }, [today]);
+
+  // Muat sesi + produk + data gerai sekali di level layout.
   useEffect(() => {
     let active = true;
     Promise.all([
       apiFetch<{ user: AuthUser }>("/api/v1/auth/me"),
       apiFetch<ProductDto[]>("/api/v1/products").catch(() => [] as ProductDto[]),
     ])
-      .then(([meRes, prodList]) => {
+      .then(async ([meRes, prodList]) => {
         if (!active) return;
         setUser(meRes.user);
         setProducts(prodList);
-        setLoading(false);
+        await loadOutletData();
+        if (active) setLoading(false);
       })
       .catch((err) => {
         if (!active) return;
@@ -49,9 +170,241 @@ export function KasirShell({ children }: KasirShellProps) {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [loadOutletData, router]);
 
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadOutletData();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadOutletData]);
+
+  // ----- Sheet transaksi -------------------------------------------------
+  const [txSheetOpen, setTxSheetOpen] = useState(false);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<string>("");
+  const [customProviderMode, setCustomProviderMode] = useState(false);
+  const [customProviderText, setCustomProviderText] = useState("");
+  const [principalInput, setPrincipalInput] = useState("500000");
+  const [method, setMethod] = useState<PaymentMethod>("CASH");
+  const [channel, setChannel] = useState<TxChannel>("EDC_FISIK");
+  const [fee, setFee] = useState<FeePreview>(ZERO_FEE);
+  const [savingTx, setSavingTx] = useState(false);
+
+  const selectedProduct = useMemo(
+    () => products.find((p) => p.id === selectedProductId) ?? products[0] ?? null,
+    [products, selectedProductId]
+  );
+
+  const selectProductInSheet = useCallback(
+    (prod: ProductDto, presetProvider?: string | null) => {
+      const providers = providersFor(prod);
+      setSelectedProductId(prod.id);
+      setMethod(prod.cashFlowDirection === "OUTFLOW" ? "DEBIT_EDC" : "CASH");
+      setChannel(prod.defaultChannel);
+      if (presetProvider && providers.includes(presetProvider)) {
+        setCustomProviderMode(false);
+        setSelectedProvider(presetProvider);
+        setCustomProviderText("");
+      } else if (presetProvider) {
+        setCustomProviderMode(true);
+        setCustomProviderText(presetProvider);
+      } else {
+        setCustomProviderMode(false);
+        setSelectedProvider(providers[0] ?? "");
+        setCustomProviderText("");
+      }
+    },
+    []
+  );
+
+  const openTxSheet = useCallback(
+    (preset?: TxSheetPreset) => {
+      const target =
+        (preset?.productId ? products.find((p) => p.id === preset.productId) : undefined) ??
+        products[0];
+      if (!target) {
+        notify("Daftar layanan belum tersedia. Muat ulang halaman.", "error");
+        return;
+      }
+      selectProductInSheet(target, preset?.provider);
+      setPrincipalInput(String(preset?.principal ?? 500_000));
+      if (preset?.paymentMethod) setMethod(preset.paymentMethod);
+      setTxSheetOpen(true);
+    },
+    [notify, products, selectProductInSheet]
+  );
+
+  const effectiveProvider = customProviderMode ? customProviderText.trim() : selectedProvider;
+  const parsedPrincipal = parseAmountInput(principalInput);
+
+  // Preview tarif dari server (BR-01 — angka tidak pernah dihitung di klien).
+  useEffect(() => {
+    if (!txSheetOpen || !selectedProduct) return;
+    if (parsedPrincipal < 1_000) {
+      setFee(ZERO_FEE);
+      return;
+    }
+    const ctrl = new AbortController();
+    setFee((prev) => ({ ...prev, loading: true }));
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({
+        productId: selectedProduct.id,
+        amount: String(parsedPrincipal),
+      });
+      if (effectiveProvider) params.set("provider", effectiveProvider);
+      apiFetch<ProfitQuoteDto>(`/api/v1/profit-rules/quote?${params.toString()}`, {
+        signal: ctrl.signal,
+      })
+        .then((q) =>
+          setFee({
+            adminFee: q.profitAmount,
+            bankFee: q.costAmount,
+            netProfit: q.netProfit,
+            isInterbank: q.isInterbank,
+            loading: false,
+          })
+        )
+        .catch(() => setFee((prev) => ({ ...prev, loading: false })));
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [effectiveProvider, parsedPrincipal, selectedProduct, txSheetOpen]);
+
+  const createTransaction = useCallback(
+    async (input: CreateTransactionInput) => {
+      const created = await apiFetch<TransactionDto>("/api/v1/transactions", {
+        method: "POST",
+        idempotencyKey: createIdempotencyKey(),
+        body: {
+          productId: input.productId,
+          provider: input.provider,
+          principalAmount: input.principalAmount,
+          paymentMethod: input.paymentMethod,
+          channel: input.channel,
+        },
+      });
+      await refresh();
+      return created;
+    },
+    [refresh]
+  );
+
+  const handleSaveTransaction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProduct || savingTx) return;
+    if (!effectiveProvider) {
+      notify(`Pilih atau tulis ${providerLabelFor(selectedProduct).toLowerCase()} terlebih dahulu.`, "error");
+      return;
+    }
+    if (parsedPrincipal < 10_000) {
+      notify("Nominal pokok minimal Rp10.000.", "error");
+      return;
+    }
+    setSavingTx(true);
+    try {
+      const created = await createTransaction({
+        productId: selectedProduct.id,
+        provider: effectiveProvider,
+        principalAmount: parsedPrincipal,
+        paymentMethod: method,
+        channel,
+      });
+      setTxSheetOpen(false);
+      notify(
+        `${formatTxTitle(created.productName, created.provider)} (${created.txNumber}) tercatat · Laba +${formatRp(created.netProfit)}`
+      );
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Transaksi belum tersimpan.", "error");
+    } finally {
+      setSavingTx(false);
+    }
+  };
+
+  // ----- Sheet pembatalan ----------------------------------------------
+  const [cancelTarget, setCancelTarget] = useState<TransactionDto | null>(null);
+  const [cancelReason, setCancelReason] = useState(CANCEL_REASONS[0] ?? "");
+  const [sendingCancel, setSendingCancel] = useState(false);
+
+  const requestCancel = useCallback(
+    async (txId: string, reason: string) => {
+      await apiFetch(`/api/v1/transactions/${txId}/request-void`, {
+        method: "POST",
+        body: { reason },
+      });
+      await refresh();
+    },
+    [refresh]
+  );
+
+  const openCancel = useCallback((tx: TransactionDto) => {
+    setCancelTarget(tx);
+    setCancelReason(CANCEL_REASONS[0] ?? "");
+  }, []);
+
+  // ----- Struk -----------------------------------------------------------
+  const [receiptTx, setReceiptTx] = useState<TransactionDto | null>(null);
+  const openReceipt = useCallback((tx: TransactionDto) => setReceiptTx(tx), []);
+
+  // ----- Pelunasan piutang ---------------------------------------------
+  const [payTarget, setPayTarget] = useState<ReceivableDto | null>(null);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("CASH");
+  const [savingPay, setSavingPay] = useState(false);
+
+  const openPay = useCallback((rec: ReceivableDto) => {
+    setPayTarget(rec);
+    setPayAmount(String(Math.max(0, rec.remainingAmount)));
+    setPayMethod("CASH");
+  }, []);
+
+  const payReceivable = useCallback(
+    async (recId: string, amount: number, paymentMethod: PaymentMethod) => {
+      await apiFetch(`/api/v1/receivables/${recId}/payments`, {
+        method: "POST",
+        body: { amount, paymentMethod },
+      });
+      await refresh();
+    },
+    [refresh]
+  );
+
+  const addExpense = useCallback(
+    async (input: CreateExpenseInput) => {
+      await apiFetch("/api/v1/expenses", {
+        method: "POST",
+        idempotencyKey: createIdempotencyKey(),
+        body: { category: input.category, amount: input.amount, note: input.note },
+      });
+      await refresh();
+    },
+    [refresh]
+  );
+
+  const addReceivable = useCallback(
+    async (input: CreateReceivableInput) => {
+      await apiFetch("/api/v1/receivables", {
+        method: "POST",
+        body: {
+          type: input.type,
+          partyName: input.partyName,
+          amount: input.amount,
+          note: input.note,
+        },
+      });
+      await refresh();
+    },
+    [refresh]
+  );
+
+  // ----- Logout ------------------------------------------------------------
+  const [loggingOut, setLoggingOut] = useState(false);
   const handleLogout = async () => {
+    if (loggingOut) return;
     setLoggingOut(true);
     try {
       await apiFetch("/api/v1/auth/logout", { method: "POST" });
@@ -60,27 +413,91 @@ export function KasirShell({ children }: KasirShellProps) {
     }
   };
 
-  const ctxValue = useMemo(
-    () => (user ? { user, products } : null),
-    [products, user]
+  const outlet = useMemo(
+    () =>
+      user
+        ? {
+            id: user.outletId ?? "",
+            name: summary?.outletName ?? user.outletName ?? "Portal Kasir",
+          }
+        : null,
+    [summary?.outletName, user]
+  );
+
+  const openReceivablesCount = useMemo(
+    () => receivables.filter((r) => r.status === "OPEN" || r.status === "PARTIAL").length,
+    [receivables]
+  );
+
+  const ctxValue = useMemo<KasirContextValue | null>(
+    () =>
+      user && outlet
+        ? {
+            user,
+            outlet,
+            products,
+            summary,
+            transactions,
+            expenses,
+            receivables,
+            voidNotes,
+            today,
+            refreshing,
+            refresh,
+            notify,
+            openTxSheet,
+            openReceipt,
+            openCancel,
+            openPay,
+            createTransaction,
+            requestCancel,
+            addExpense,
+            addReceivable,
+            payReceivable,
+          }
+        : null,
+    [
+      addExpense,
+      addReceivable,
+      createTransaction,
+      expenses,
+      notify,
+      openCancel,
+      openPay,
+      openReceipt,
+      openTxSheet,
+      outlet,
+      payReceivable,
+      products,
+      receivables,
+      refresh,
+      refreshing,
+      requestCancel,
+      summary,
+      today,
+      transactions,
+      user,
+      voidNotes,
+    ]
   );
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-6">
-        <div
-          className="h-16 animate-pulse rounded-2xl"
-          style={{ backgroundColor: "var(--bg-subtle)" }}
-        />
-        <div
-          className="mt-4 h-36 animate-pulse rounded-3xl"
-          style={{ backgroundColor: "var(--bg-subtle)" }}
-        />
+      <div className="linkas-mobile-backdrop flex min-h-screen justify-center sm:px-4 sm:py-6">
+        <div className="linkas-kasir-surface flex min-h-screen w-full flex-col gap-4 p-4 sm:min-h-[820px] sm:max-w-[430px] sm:rounded-[30px]">
+          <div className="h-15 animate-pulse rounded-2xl bg-white/70 dark:bg-white/10" />
+          <div className="h-40 animate-pulse rounded-2xl bg-[#00529C]/20" />
+          <div className="grid grid-cols-2 gap-3">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-[108px] animate-pulse rounded-2xl bg-white/70 dark:bg-white/10" />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
 
-  if (!user || !ctxValue) {
+  if (!user || !ctxValue || !outlet) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-4 text-center">
         <ShieldAlert className="h-10 w-10" style={{ color: "var(--status-warning)" }} />
@@ -95,164 +512,510 @@ export function KasirShell({ children }: KasirShellProps) {
     );
   }
 
-  const isHome = pathname === "/kasir";
-  const isRiwayat = pathname.startsWith("/kasir/riwayat");
-  const isTransaksiBaru = pathname.startsWith("/kasir/transaksi-baru");
-  const isPengeluaranPage = pathname.startsWith("/kasir/pengeluaran");
-  const isPiutangTab = isPengeluaranPage && searchParams.get("tab") === "piutang";
-  const isBiayaTab = isPengeluaranPage && !isPiutangTab;
+  const activeTab: "kasir" | "riwayat" | "biaya" | "piutang" = pathname.startsWith("/kasir/riwayat")
+    ? "riwayat"
+    : pathname.startsWith("/kasir/biaya")
+      ? "biaya"
+      : pathname.startsWith("/kasir/piutang")
+        ? "piutang"
+        : "kasir";
+
+  const navItemClass = (tab: typeof activeTab) =>
+    `flex flex-col items-center justify-center gap-1 min-h-[44px] cursor-pointer transition-colors ${
+      activeTab === tab
+        ? "text-[#00529C] dark:text-[#60B2FF] font-semibold"
+        : "text-slate-500 dark:text-slate-400"
+    }`;
+
+  const providers = selectedProduct ? providersFor(selectedProduct) : [];
 
   return (
     <KasirContext.Provider value={ctxValue}>
-      <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col pb-24">
-        <header
-          className="sticky top-0 z-20 flex items-center justify-between gap-2.5 border-b px-4 py-2.5 backdrop-blur-sm"
-          style={{
-            backgroundColor: "color-mix(in srgb, var(--bg-canvas) 92%, transparent)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <BrandLogo size="sm" />
-            <div className="min-w-0">
-              <p className="truncate text-xs font-bold leading-tight">
-                {user.outletName ?? "Portal Kasir"}
-              </p>
-              <p className="mt-0.5 truncate text-[11px]" style={{ color: "var(--text-muted)" }}>
-                <span className="tabular-rupiah font-semibold">{user.userCode}</span> · {user.name}
-              </p>
+      <div className="linkas-mobile-backdrop flex min-h-screen justify-center text-[#14253B] dark:text-slate-100 sm:px-4 sm:py-6">
+        {/* Kontainer aplikasi kasir ala HP */}
+        <div className="linkas-kasir-surface relative flex min-h-screen w-full flex-col overflow-hidden sm:min-h-[820px] sm:max-h-[880px] sm:max-w-[430px] sm:rounded-[30px] sm:border sm:border-white/75 sm:shadow-[0_24px_60px_-15px_rgba(0,82,156,0.24)] sm:dark:border-white/12 dark:sm:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)]">
+          {/* Header kompak */}
+          <header className="flex h-15 shrink-0 items-center justify-between gap-2.5 border-b border-white/75 bg-white/80 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-[#0D1A2F]/82">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <LinkasBrandLogo variant="icon" size="sm" priority />
+              <div className="min-w-0">
+                <p className="truncate font-display text-sm font-bold leading-tight text-[#14253B] dark:text-white">
+                  {outlet.name}
+                </p>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-mono">{user.userCode}</span> · {user.name}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ThemeToggle />
-            <button
-              type="button"
-              onClick={() => setLogoutOpen(true)}
-              aria-label="Keluar dari LinKas"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-secondary)",
-              }}
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[#00529C] hover:bg-[#00529C]/10 dark:text-[#60B2FF] dark:hover:bg-white/10"
+              >
+                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Keluar ke halaman masuk"
+                title="Keluar"
+                disabled={loggingOut}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-600 hover:bg-[#00529C]/10 disabled:opacity-60 dark:text-slate-300 dark:hover:bg-white/10"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </header>
+
+          {/* Konten tab */}
+          <main className="flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-28">{children}</main>
+
+          {/* Nav bawah 5 slot dengan tombol + di tengah */}
+          <nav
+            aria-label="Navigasi bawah kasir"
+            className="absolute inset-x-0 bottom-0 z-30 grid h-[68px] grid-cols-5 items-center border-t border-white/80 bg-white/85 px-1 backdrop-blur-xl dark:border-white/10 dark:bg-[#0D1A2F]/88"
+          >
+            <Link href="/kasir" aria-current={activeTab === "kasir" ? "page" : undefined} className={navItemClass("kasir")}>
+              <Receipt className="h-5 w-5" />
+              <span className="text-[10px] leading-none">Kasir</span>
+            </Link>
+
+            <Link
+              href="/kasir/riwayat"
+              aria-current={activeTab === "riwayat" ? "page" : undefined}
+              className={navItemClass("riwayat")}
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </header>
+              <History className="h-5 w-5" />
+              <span className="text-[10px] leading-none">Riwayat</span>
+            </Link>
 
-        <main className="flex-1 px-4 py-4">{children}</main>
-
-        {/* Bottom Nav 5 Slot dengan Tombol Utama `+` (Catat Transaksi) di Tengah */}
-        <nav
-          aria-label="Navigasi portal pegawai"
-          className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg border-t px-1.5 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))]"
-          style={{
-            backgroundColor: "var(--bg-surface)",
-            borderColor: "var(--border-subtle)",
-          }}
-        >
-          <ul className="grid grid-cols-5 items-end gap-0.5">
-            <li>
-              <Link
-                href="/kasir"
-                aria-current={isHome ? "page" : undefined}
-                className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors"
-                style={{
-                  backgroundColor: isHome ? "var(--accent-primary-soft)" : "transparent",
-                  color: isHome ? "var(--accent-primary)" : "var(--text-secondary)",
-                }}
+            <div className="-mt-6 flex flex-col items-center justify-center">
+              <button
+                type="button"
+                onClick={() => openTxSheet()}
+                aria-label="Buat transaksi baru"
+                className="linkas-bri-gradient flex h-14 w-14 cursor-pointer items-center justify-center rounded-2xl border-4 border-[#EEF5FD] text-white shadow-[0_10px_24px_-4px_rgba(0,82,156,0.5)] transition-transform active:scale-95 dark:border-[#091426]"
               >
-                <Home className="h-4 w-4" aria-hidden="true" />
-                <span>Beranda</span>
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/kasir/riwayat"
-                aria-current={isRiwayat ? "page" : undefined}
-                className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors"
-                style={{
-                  backgroundColor: isRiwayat ? "var(--accent-primary-soft)" : "transparent",
-                  color: isRiwayat ? "var(--accent-primary)" : "var(--text-secondary)",
-                }}
-              >
-                <History className="h-4 w-4" aria-hidden="true" />
-                <span>Riwayat</span>
-              </Link>
-            </li>
-
-            {/* Tombol Utama Tengah: Catat Transaksi Baru */}
-            <li className="flex flex-col items-center">
-              <Link
-                href="/kasir/transaksi-baru"
-                aria-label="Catat transaksi baru"
-                aria-current={isTransaksiBaru ? "page" : undefined}
-                className="-mt-6 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-lg transition-transform active:scale-95"
-                style={{
-                  background: isTransaksiBaru
-                    ? "linear-gradient(135deg, #D96B1F 0%, #F2994A 100%)"
-                    : "linear-gradient(135deg, #164476 0%, #1D5693 60%, #158FAD 100%)",
-                  boxShadow: "0 8px 20px color-mix(in srgb, var(--accent-primary) 38%, transparent)",
-                  border: "3px solid var(--bg-surface)",
-                }}
-              >
-                <Plus className="h-6 w-6 stroke-[2.6]" aria-hidden="true" />
-              </Link>
-              <span
-                className="mt-0.5 text-[10px] font-bold"
-                style={{
-                  color: isTransaksiBaru ? "var(--accent-warm)" : "var(--accent-primary)",
-                }}
-              >
-                Catat
+                <Plus className="h-6 w-6 stroke-[2.5]" />
+              </button>
+              <span className="mt-1 text-[10px] font-semibold leading-none text-[#00529C] dark:text-[#60B2FF]">
+                Transaksi
               </span>
-            </li>
+            </div>
 
-            <li>
-              <Link
-                href="/kasir/pengeluaran"
-                aria-current={isBiayaTab ? "page" : undefined}
-                className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors"
-                style={{
-                  backgroundColor: isBiayaTab ? "var(--accent-primary-soft)" : "transparent",
-                  color: isBiayaTab ? "var(--accent-primary)" : "var(--text-secondary)",
-                }}
-              >
-                <Receipt className="h-4 w-4" aria-hidden="true" />
-                <span>Biaya</span>
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/kasir/pengeluaran?tab=piutang"
-                aria-current={isPiutangTab ? "page" : undefined}
-                className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors"
-                style={{
-                  backgroundColor: isPiutangTab ? "var(--accent-primary-soft)" : "transparent",
-                  color: isPiutangTab ? "var(--accent-primary)" : "var(--text-secondary)",
-                }}
-              >
-                <HandCoins className="h-4 w-4" aria-hidden="true" />
-                <span>Piutang</span>
-              </Link>
-            </li>
-          </ul>
-        </nav>
+            <Link href="/kasir/biaya" aria-current={activeTab === "biaya" ? "page" : undefined} className={navItemClass("biaya")}>
+              <Wallet className="h-5 w-5" />
+              <span className="text-[10px] leading-none">Biaya</span>
+            </Link>
 
-        <ConfirmDialog
-          open={logoutOpen}
-          title="Keluar dari LinKas?"
-          description="Sesi Anda di perangkat ini akan diakhiri."
-          confirmLabel="Keluar"
-          mascotSrc="/illustrations/logout.webp"
-          destructive
-          busy={loggingOut}
-          onConfirm={handleLogout}
-          onCancel={() => setLogoutOpen(false)}
-        />
+            <Link
+              href="/kasir/piutang"
+              aria-current={activeTab === "piutang" ? "page" : undefined}
+              className={`relative ${navItemClass("piutang")}`}
+            >
+              <HandCoins className="h-5 w-5" />
+              <span className="text-[10px] leading-none">Piutang</span>
+              {openReceivablesCount > 0 && (
+                <span className="absolute top-1.5 right-3.5 h-2 w-2 rounded-full bg-amber-500" />
+              )}
+            </Link>
+          </nav>
+
+          {/* Sheet transaksi cepat */}
+          {txSheetOpen && selectedProduct && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              onClick={() => setTxSheetOpen(false)}
+              className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+            >
+              <form
+                onSubmit={handleSaveTransaction}
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[90vh] w-full space-y-4 overflow-y-auto rounded-t-3xl border border-[#00529C]/12 bg-white p-5 dark:border-white/10 dark:bg-[#111C2E] sm:max-w-[410px] sm:rounded-2xl"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-base font-bold text-[#14253B] dark:text-white">
+                      Catat Transaksi Baru
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{outlet.name}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTxSheetOpen(false)}
+                    aria-label="Tutup form transaksi"
+                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Jenis Layanan
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {products.map((p) => {
+                      const isSelected = p.id === selectedProduct.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => selectProductInSheet(p)}
+                          className={`cursor-pointer truncate rounded-xl border px-2 py-2 text-[11px] font-semibold transition-colors ${
+                            isSelected
+                              ? "border-[#00529C] bg-[#00529C] text-white dark:border-[#0066C0] dark:bg-[#0066C0]"
+                              : "border-[#00529C]/12 bg-[#F8F6F1] text-slate-700 dark:border-white/12 dark:bg-[#16243A] dark:text-slate-300"
+                          }`}
+                        >
+                          {productShortName(p)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      {providerLabelFor(selectedProduct)}
+                    </label>
+                    {fee.isInterbank && (
+                      <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                        Tarif Antar Bank
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {providers.map((prov) => {
+                      const active = !customProviderMode && selectedProvider === prov;
+                      return (
+                        <button
+                          key={prov}
+                          type="button"
+                          onClick={() => {
+                            setCustomProviderMode(false);
+                            setSelectedProvider(prov);
+                          }}
+                          className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                            active
+                              ? "border-[#0066C0] bg-[#EBF4FC] text-[#00529C] dark:bg-[#0E2A4F] dark:text-[#60B2FF]"
+                              : "border-[#00529C]/12 bg-white text-slate-700 hover:border-[#0066C0]/50 dark:border-white/12 dark:bg-[#16243A] dark:text-slate-300"
+                          }`}
+                        >
+                          {prov}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setCustomProviderMode(true)}
+                      className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                        customProviderMode
+                          ? "border-[#0066C0] bg-[#EBF4FC] text-[#00529C] dark:bg-[#0E2A4F] dark:text-[#60B2FF]"
+                          : "border-dashed border-[#00529C]/25 text-slate-500 dark:border-white/20 dark:text-slate-400"
+                      }`}
+                    >
+                      + Lainnya
+                    </button>
+                  </div>
+
+                  {customProviderMode && (
+                    <input
+                      type="text"
+                      value={customProviderText}
+                      onChange={(e) => setCustomProviderText(e.target.value)}
+                      maxLength={40}
+                      placeholder={`Tulis nama ${providerLabelFor(selectedProduct).toLowerCase()}…`}
+                      className="mt-2 h-10 w-full rounded-xl border border-[#0066C0] bg-[#F8F6F1] px-3.5 text-sm text-[#14253B] dark:bg-[#16243A] dark:text-white"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Nominal Pokok (Rp)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={principalInput}
+                    onChange={(e) => setPrincipalInput(e.target.value.replace(/\D/g, ""))}
+                    className="h-12 w-full rounded-xl border border-[#00529C]/20 bg-[#F8F6F1] px-4 font-mono text-base font-bold text-[#14253B] tabular-nums dark:border-white/15 dark:bg-[#16243A] dark:text-white"
+                  />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {PRINCIPAL_PRESETS.map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setPrincipalInput(String(amt))}
+                        className="cursor-pointer rounded-lg bg-[#F4F1EA] px-2.5 py-1 font-mono text-[11px] text-[#14253B] hover:bg-[#EBF4FC] dark:bg-[#16243A] dark:text-slate-200"
+                      >
+                        {amt >= 1_000_000 ? `${amt / 1_000_000}jt` : `${amt / 1_000}rb`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Metode Bayar
+                    </label>
+                    <select
+                      value={method}
+                      onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+                      className="h-11 w-full rounded-xl border border-[#00529C]/15 bg-[#F8F6F1] px-3 text-sm text-[#14253B] dark:border-white/15 dark:bg-[#16243A] dark:text-white"
+                    >
+                      {PAYMENT_METHOD_OPTIONS.map((m) => (
+                        <option key={m} value={m}>
+                          {PAYMENT_METHOD_LABEL[m]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Kanal
+                    </label>
+                    <select
+                      value={channel}
+                      onChange={(e) => setChannel(e.target.value as TxChannel)}
+                      className="h-11 w-full rounded-xl border border-[#00529C]/15 bg-[#F8F6F1] px-3 text-sm text-[#14253B] dark:border-white/15 dark:bg-[#16243A] dark:text-white"
+                    >
+                      {CHANNEL_OPTIONS.map((ch) => (
+                        <option key={ch} value={ch}>
+                          {CHANNEL_LABEL[ch]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Preview tarif & laba (angka dari server) */}
+                <div
+                  className={`space-y-1.5 rounded-xl border border-emerald-200/80 bg-[#F4F8F5] p-3.5 text-xs transition-opacity dark:border-emerald-500/20 dark:bg-emerald-950/30 ${
+                    fee.loading ? "opacity-70" : ""
+                  }`}
+                >
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 dark:text-slate-300">Ringkasan layanan</span>
+                    <span className="font-semibold text-[#14253B] dark:text-white">
+                      {formatTxTitle(selectedProduct.name, effectiveProvider || "—")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 dark:text-slate-300">Biaya admin pelanggan</span>
+                    <span className="font-mono font-semibold text-[#14253B] tabular-nums dark:text-white">
+                      {formatRp(fee.adminFee)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600 dark:text-slate-300">Potongan biaya bank</span>
+                    <span className="font-mono text-slate-500 tabular-nums dark:text-slate-400">
+                      -{formatRp(fee.bankFee)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-emerald-200/80 pt-1.5 font-semibold dark:border-emerald-500/20">
+                    <span className="text-[#15803D] dark:text-emerald-400">Keuntungan bersih</span>
+                    <span className="font-mono text-[#15803D] tabular-nums dark:text-emerald-400">
+                      +{formatRp(fee.netProfit)}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingTx}
+                  className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>{savingTx ? "Menyimpan…" : "Simpan Transaksi"}</span>
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* Sheet ajukan pembatalan */}
+          {cancelTarget && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              onClick={() => setCancelTarget(null)}
+              className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full space-y-4 rounded-t-3xl border border-[#00529C]/12 bg-white p-5 dark:border-white/10 dark:bg-[#111C2E] sm:max-w-[390px] sm:rounded-2xl"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-base font-bold text-[#14253B] dark:text-white">
+                    Ajukan pembatalan
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setCancelTarget(null)}
+                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="font-mono font-semibold text-[#14253B] dark:text-white">
+                    {cancelTarget.txNumber}
+                  </span>{" "}
+                  · {formatTxTitle(cancelTarget.productName, cancelTarget.provider)} (
+                  {formatRp(cancelTarget.principalAmount)}). Pengajuan akan ditinjau Owner.
+                </p>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Pilih alasan pembatalan
+                  </p>
+                  {CANCEL_REASONS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setCancelReason(r)}
+                      className={`w-full cursor-pointer rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors ${
+                        cancelReason === r
+                          ? "border-rose-500 bg-rose-50 font-semibold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300"
+                          : "border-[#00529C]/12 text-slate-700 dark:border-white/12 dark:text-slate-300"
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setCancelTarget(null)}
+                    className="h-11 flex-1 cursor-pointer rounded-xl border border-[#00529C]/15 text-xs font-semibold text-slate-700 dark:border-white/15 dark:text-slate-300"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sendingCancel}
+                    onClick={async () => {
+                      if (!cancelTarget) return;
+                      setSendingCancel(true);
+                      try {
+                        await requestCancel(cancelTarget.id, cancelReason);
+                        notify(`Pengajuan batal ${cancelTarget.txNumber} dikirim ke Owner.`, "info");
+                        setCancelTarget(null);
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : "Pengajuan belum terkirim.", "error");
+                      } finally {
+                        setSendingCancel(false);
+                      }
+                    }}
+                    className="h-11 flex-1 cursor-pointer rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                  >
+                    {sendingCancel ? "Mengirim…" : "Kirim ke Owner"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Sheet pelunasan piutang */}
+          {payTarget && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              onClick={() => setPayTarget(null)}
+              className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full space-y-4 rounded-t-3xl border border-[#00529C]/12 bg-white p-5 dark:border-white/10 dark:bg-[#111C2E] sm:max-w-[390px] sm:rounded-2xl"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-base font-bold text-[#14253B] dark:text-white">
+                    Catat pelunasan
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setPayTarget(null)}
+                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Pihak: <strong className="text-[#14253B] dark:text-white">{payTarget.partyName}</strong>
+                </p>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Nominal diterima (Rp)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value.replace(/\D/g, ""))}
+                    className="h-11 w-full rounded-xl border border-[#00529C]/15 bg-[#F8F6F1] px-3.5 font-mono text-sm font-bold text-[#14253B] tabular-nums dark:border-white/15 dark:bg-[#16243A] dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Diterima melalui
+                  </label>
+                  <select
+                    value={payMethod}
+                    onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
+                    className="h-11 w-full rounded-xl border border-[#00529C]/15 bg-[#F8F6F1] px-3 text-sm text-[#14253B] dark:border-white/15 dark:bg-[#16243A] dark:text-white"
+                  >
+                    {PAY_METHOD_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingPay}
+                  onClick={async () => {
+                    const amt = parseAmountInput(payAmount);
+                    if (amt <= 0 || !payTarget) return;
+                    setSavingPay(true);
+                    try {
+                      await payReceivable(payTarget.id, amt, payMethod);
+                      notify(`Pelunasan ${formatRp(amt)} dari ${payTarget.partyName} tercatat.`);
+                      setPayTarget(null);
+                    } catch (err) {
+                      notify(err instanceof Error ? err.message : "Pelunasan belum tersimpan.", "error");
+                    } finally {
+                      setSavingPay(false);
+                    }
+                  }}
+                  className="h-11 w-full cursor-pointer rounded-xl bg-[#15803D] text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {savingPay ? "Menyimpan…" : "Simpan Pelunasan"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Struk digital */}
+          {receiptTx && (
+            <LinkasReceiptModal
+              tx={toReceiptTx(receiptTx, voidNotes)}
+              onClose={() => setReceiptTx(null)}
+              onNotify={(m) => notify(m, "info")}
+            />
+          )}
+        </div>
       </div>
+
+      <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </KasirContext.Provider>
   );
 }

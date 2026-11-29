@@ -31,6 +31,13 @@ Coding **siap jalan penuh** mulai `T-001`, `T-019`, `T-020`, lalu langsung **`T-
 | `OQ-07` | Volume transaksi per gerai per hari | Dasar hitung kapasitas & biaya | Pilot |
 | `OQ-05` | Setuju hosting VPS ~Rp 100–150rb/bln untuk produksi? | "Gratis semua" hanya realistis untuk pilot | `T-018` |
 
+## Keputusan tambahan 29 Nov 2026 (porting UI prototype RapiUI)
+
+| Topik | Keputusan Owner | Dampak |
+| :--- | :--- | :--- |
+| Rumus tarif prototype (`baseAdmin + tier × tierFee + antar bank`) | **Ikut prototype** — jadi mode ke-4 `TIER_STEP` di `BR-01` | Migrasi `0001_tier_step_tariff_provider`; `backend/src/domain/tariff.rs`; `/profit-rules/quote` menerima `provider`; `transactions.provider` |
+| Saldo kas fisik & non-tunai per gerai di prototype | **Tidak masuk v1** (tetap ikut dokumen) | Kartu kasir menampilkan arus hari ini (`BR-18`), bukan saldo berjalan |
+
 ## Dicek ulang saat `T-001`
 - Versi terbaru Next.js, React, Drizzle, dan model Gemini (`gemini-2.5-flash` bisa sudah diganti). Pin versi yang benar-benar ada saat setup.
 - Versi image di `docker-compose.yml` (Grafana 11.3, Prometheus 2.55, Loki 3.5, collector 0.114) masih jalan; naikkan kalau ada rilis keamanan.

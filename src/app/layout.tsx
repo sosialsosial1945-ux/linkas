@@ -28,7 +28,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const themeInitScript = `try{var s=localStorage.getItem("linkkas-color-scheme");document.querySelector('meta[name="color-scheme"]').content=s==="dark"?"dark":"light";}catch(e){}`;
+const themeInitScript = `try{var s=localStorage.getItem("linkkas-color-scheme");var d=s==="dark";document.querySelector('meta[name="color-scheme"]').content=d?"dark":"light";document.documentElement.classList.toggle("dark",d);}catch(e){}`;
 
 export default function RootLayout({
   children,

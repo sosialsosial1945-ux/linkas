@@ -27,6 +27,7 @@ const SAMPLE_TX: TransactionDto = {
   totalAmount: 510_000,
   netProfit: 10_000,
   isProfitOverridden: false,
+  provider: "BRI",
   referenceNo: "REF8821",
   note: "Struk EDC BRI",
   status: "POSTED",

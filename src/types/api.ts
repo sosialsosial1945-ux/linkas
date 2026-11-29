@@ -3,7 +3,9 @@ export type TxStatus = "POSTED" | "PENDING_VOID" | "VOIDED";
 export type VoidRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type TxChannel = "EDC_FISIK" | "BRILINK_MOBILE" | "LAINNYA";
 export type PaymentMethod = "CASH" | "TRANSFER" | "QRIS" | "DEBIT_EDC";
-export type CalcMode = "FLAT_TIER" | "PERCENTAGE" | "SELL_MINUS_COST";
+export type CalcMode = "FLAT_TIER" | "PERCENTAGE" | "SELL_MINUS_COST" | "TIER_STEP";
+/** Kelompok pilihan bank / e-wallet / biller / operator di form kasir. */
+export type ProviderGroup = "BANK" | "EWALLET" | "BILLER" | "OPERATOR" | "NONE";
 export type CashFlowDirection = "INFLOW" | "OUTFLOW";
 export type ReceivableType = "KASBON" | "SALAH_TF" | "DANA_TALANGAN";
 export type ReceivableStatus = "OPEN" | "PARTIAL" | "SETTLED" | "WRITTEN_OFF";
@@ -38,9 +40,16 @@ export interface ProductDto {
   id: string;
   code: string;
   name: string;
+  shortName: string | null;
   category: string;
   cashFlowDirection: CashFlowDirection;
+  providerGroup: ProviderGroup;
+  providerLabel: string | null;
+  defaultChannel: TxChannel;
   defaultCostAmount: number;
+  /** Tambahan biaya bank bila provider bukan BRI (antar bank). */
+  interbankExtraCost: number;
+  accent: string | null;
   isFavorite: boolean;
   sortOrder: number;
   isActive: boolean;
@@ -60,6 +69,9 @@ export interface ProfitRuleDto {
   minProfit: number;
   maxProfit: number | null;
   roundingUnit: number;
+  tierStep: number;
+  tierFee: number;
+  interbankProfitAdd: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -75,6 +87,10 @@ export interface ProfitQuoteDto {
   totalAmount: number;
   netProfit: number;
   cashFlowDirection: CashFlowDirection;
+  /** Biaya bank efektif (sudah termasuk tambahan antar bank bila ada). */
+  costAmount: number;
+  isInterbank: boolean;
+  provider: string | null;
 }
 
 export interface DailyCashAndProfitSummary {
@@ -103,6 +119,8 @@ export interface LastTxTemplateDto {
   productName: string;
   channel: TxChannel;
   paymentMethod: PaymentMethod;
+  provider: string | null;
+  principalAmount: number;
 }
 
 export interface KasirTodaySummaryResponse {
@@ -136,6 +154,8 @@ export interface TransactionDto {
   totalAmount: number;
   netProfit: number;
   isProfitOverridden: boolean;
+  /** Bank / e-wallet / biller / operator pilihan kasir. */
+  provider: string | null;
   referenceNo: string | null;
   note: string | null;
   status: TxStatus;

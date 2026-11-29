@@ -9,7 +9,8 @@ use crate::auth::extractor::{AuthUser, OwnerUser};
 use crate::domain::lifecycle::UserRole;
 use crate::domain::money::compute_transaction_amounts;
 use crate::domain::tariff::{
-    CalcMode, ProfitRule, check_no_overlap, resolve_profit, validate_rule,
+    CalcMode, ProfitRule, check_no_overlap, effective_cost_amount, is_interbank_provider,
+    resolve_profit, validate_rule,
 };
 use crate::error::{ApiSuccess, AppError};
 use crate::state::AppState;
@@ -25,15 +26,34 @@ const VALID_PRODUCT_CATEGORIES: &[&str] = &[
     "LAINNYA",
 ];
 
+const VALID_PROVIDER_GROUPS: &[&str] = &["BANK", "EWALLET", "BILLER", "OPERATOR", "NONE"];
+const VALID_DEFAULT_CHANNELS: &[&str] = &["EDC_FISIK", "BRILINK_MOBILE", "LAINNYA"];
+
+/// Daftar kolom `products` yang dipetakan ke `ProductDto` (satu sumber, dipakai semua query).
+const PRODUCT_COLS: &str = "id, code, name, short_name, category, cash_flow_direction, provider_group, \
+    provider_label, default_channel, default_cost_amount, interbank_extra_cost, accent, \
+    is_favorite, sort_order, is_active, created_at, updated_at";
+
+/// Daftar kolom `profit_rules` yang dipetakan ke `ProfitRuleDto`.
+const RULE_COLS: &str = "id, outlet_id, product_id, calc_mode, min_amount, max_amount, profit_amount, \
+    rate_bps, min_profit, max_profit, rounding_unit, tier_step, tier_fee, interbank_profit_add, \
+    is_active, created_at, updated_at";
+
 #[derive(Debug, Serialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct ProductDto {
     pub id: Uuid,
     pub code: String,
     pub name: String,
+    pub short_name: Option<String>,
     pub category: String,
     pub cash_flow_direction: String,
+    pub provider_group: String,
+    pub provider_label: Option<String>,
+    pub default_channel: String,
     pub default_cost_amount: i64,
+    pub interbank_extra_cost: i64,
+    pub accent: Option<String>,
     pub is_favorite: bool,
     pub sort_order: i32,
     pub is_active: bool,
@@ -57,6 +77,12 @@ pub struct CreateProductRequest {
     pub default_cost_amount: Option<i64>,
     pub is_favorite: Option<bool>,
     pub sort_order: Option<i32>,
+    pub short_name: Option<String>,
+    pub provider_group: Option<String>,
+    pub provider_label: Option<String>,
+    pub default_channel: Option<String>,
+    pub interbank_extra_cost: Option<i64>,
+    pub accent: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -69,6 +95,12 @@ pub struct UpdateProductRequest {
     pub is_favorite: Option<bool>,
     pub sort_order: Option<i32>,
     pub is_active: Option<bool>,
+    pub short_name: Option<String>,
+    pub provider_group: Option<String>,
+    pub provider_label: Option<String>,
+    pub default_channel: Option<String>,
+    pub interbank_extra_cost: Option<i64>,
+    pub accent: Option<String>,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -85,6 +117,9 @@ pub struct ProfitRuleDto {
     pub min_profit: i64,
     pub max_profit: Option<i64>,
     pub rounding_unit: i32,
+    pub tier_step: i64,
+    pub tier_fee: i64,
+    pub interbank_profit_add: i64,
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -111,6 +146,9 @@ pub struct CreateProfitRuleRequest {
     pub min_profit: Option<i64>,
     pub max_profit: Option<i64>,
     pub rounding_unit: Option<i32>,
+    pub tier_step: Option<i64>,
+    pub tier_fee: Option<i64>,
+    pub interbank_profit_add: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -124,6 +162,9 @@ pub struct UpdateProfitRuleRequest {
     pub min_profit: Option<i64>,
     pub max_profit: Option<Option<i64>>,
     pub rounding_unit: Option<i32>,
+    pub tier_step: Option<i64>,
+    pub tier_fee: Option<i64>,
+    pub interbank_profit_add: Option<i64>,
     pub is_active: Option<bool>,
 }
 
@@ -133,6 +174,8 @@ pub struct ProfitQuoteQuery {
     pub product_id: Uuid,
     pub amount: i64,
     pub outlet_id: Option<Uuid>,
+    /// Bank / e-wallet pilihan kasir; menentukan tarif antar bank (`TIER_STEP`).
+    pub provider: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -147,22 +190,18 @@ pub struct ProfitQuoteResponse {
     pub total_amount: i64,
     pub net_profit: i64,
     pub cash_flow_direction: String,
+    /// Biaya bank efektif (sudah termasuk tambahan antar bank bila ada).
+    pub cost_amount: i64,
+    pub is_interbank: bool,
+    pub provider: Option<String>,
 }
 
 fn calc_mode_to_db(mode: CalcMode) -> &'static str {
-    match mode {
-        CalcMode::FlatTier => "FLAT_TIER",
-        CalcMode::Percentage => "PERCENTAGE",
-        CalcMode::SellMinusCost => "SELL_MINUS_COST",
-    }
+    mode.as_db_str()
 }
 
 fn calc_mode_from_db(raw: &str) -> CalcMode {
-    match raw {
-        "PERCENTAGE" => CalcMode::Percentage,
-        "SELL_MINUS_COST" => CalcMode::SellMinusCost,
-        _ => CalcMode::FlatTier,
-    }
+    CalcMode::from_db_str(raw)
 }
 
 fn dto_to_domain_rule(r: &ProfitRuleDto) -> ProfitRule {
@@ -178,8 +217,120 @@ fn dto_to_domain_rule(r: &ProfitRuleDto) -> ProfitRule {
         min_profit: r.min_profit,
         max_profit: r.max_profit,
         rounding_unit: r.rounding_unit,
+        tier_step: r.tier_step,
+        tier_fee: r.tier_fee,
+        interbank_profit_add: r.interbank_profit_add,
         is_active: r.is_active,
     }
+}
+
+type ProductExtras = (
+    Option<String>,
+    String,
+    Option<String>,
+    String,
+    i64,
+    Option<String>,
+);
+
+fn clean_optional_text(
+    value: Option<String>,
+    max: usize,
+    label: &str,
+) -> Result<Option<String>, AppError> {
+    match value {
+        Some(raw) => {
+            let t = raw.trim().to_string();
+            if t.is_empty() {
+                return Ok(None);
+            }
+            if t.chars().count() > max {
+                return Err(AppError::validation(
+                    format!("{label} maksimal {max} karakter."),
+                    None,
+                ));
+            }
+            Ok(Some(t))
+        }
+        None => Ok(None),
+    }
+}
+
+/// Normalisasi & validasi kolom tambahan produk (kelompok provider, kanal bawaan, dst).
+/// `existing` dipakai saat PATCH agar field yang tidak dikirim tetap bernilai lama.
+fn normalize_product_extras(
+    short_name: Option<String>,
+    provider_group: Option<String>,
+    provider_label: Option<String>,
+    default_channel: Option<String>,
+    interbank_extra_cost: Option<i64>,
+    accent: Option<String>,
+    existing: Option<&ProductDto>,
+) -> Result<ProductExtras, AppError> {
+    let short_name = match short_name {
+        Some(v) => clean_optional_text(Some(v), 40, "Nama pendek produk")?,
+        None => existing.and_then(|e| e.short_name.clone()),
+    };
+    let provider_label = match provider_label {
+        Some(v) => clean_optional_text(Some(v), 60, "Label provider")?,
+        None => existing.and_then(|e| e.provider_label.clone()),
+    };
+    let accent = match accent {
+        Some(v) => clean_optional_text(Some(v), 20, "Aksen warna")?,
+        None => existing.and_then(|e| e.accent.clone()),
+    };
+
+    let provider_group = match provider_group {
+        Some(g) => {
+            let up = g.trim().to_ascii_uppercase();
+            if !VALID_PROVIDER_GROUPS.contains(&up.as_str()) {
+                return Err(AppError::validation(
+                    "Kelompok provider harus BANK, EWALLET, BILLER, OPERATOR, atau NONE.",
+                    None,
+                ));
+            }
+            up
+        }
+        None => existing
+            .map(|e| e.provider_group.clone())
+            .unwrap_or_else(|| "NONE".to_string()),
+    };
+
+    let default_channel = match default_channel {
+        Some(c) => {
+            let up = c.trim().to_ascii_uppercase();
+            if !VALID_DEFAULT_CHANNELS.contains(&up.as_str()) {
+                return Err(AppError::validation(
+                    "Kanal bawaan harus EDC_FISIK, BRILINK_MOBILE, atau LAINNYA.",
+                    None,
+                ));
+            }
+            up
+        }
+        None => existing
+            .map(|e| e.default_channel.clone())
+            .unwrap_or_else(|| "EDC_FISIK".to_string()),
+    };
+
+    let interbank_extra_cost = match interbank_extra_cost {
+        Some(c) if c < 0 => {
+            return Err(AppError::validation(
+                "Tambahan biaya antar bank tidak boleh negatif.",
+                None,
+            ));
+        }
+        Some(c) => c,
+        None => existing.map(|e| e.interbank_extra_cost).unwrap_or(0),
+    };
+
+    Ok((
+        short_name,
+        provider_group,
+        provider_label,
+        default_channel,
+        interbank_extra_cost,
+        accent,
+    ))
 }
 
 /// API-15: GET /api/v1/products — OWNER & STAFF (STAFF hanya melihat produk aktif).
@@ -191,13 +342,12 @@ pub async fn list_products_handler(
     let pool = state.require_db()?;
     let include_inactive = user.role == UserRole::Owner && q.include_inactive.unwrap_or(false);
 
-    let rows = sqlx::query_as::<_, ProductDto>(
-        "SELECT id, code, name, category, cash_flow_direction, default_cost_amount,
-                is_favorite, sort_order, is_active, created_at, updated_at
+    let rows = sqlx::query_as::<_, ProductDto>(&format!(
+        "SELECT {PRODUCT_COLS}
          FROM products
          WHERE ($1::boolean = TRUE OR is_active = TRUE)
-         ORDER BY is_favorite DESC, sort_order ASC, name ASC",
-    )
+         ORDER BY is_favorite DESC, sort_order ASC, name ASC"
+    ))
     .bind(include_inactive)
     .fetch_all(pool)
     .await?;
@@ -253,15 +403,25 @@ pub async fn create_product_handler(
             None,
         ));
     }
+    let (short_name, provider_group, provider_label, default_channel, interbank_extra_cost, accent) =
+        normalize_product_extras(
+            payload.short_name,
+            payload.provider_group,
+            payload.provider_label,
+            payload.default_channel,
+            payload.interbank_extra_cost,
+            payload.accent,
+            None,
+        )?;
 
     let pool = state.require_db()?;
     let mut tx = pool.begin().await?;
 
-    let created = sqlx::query_as::<_, ProductDto>(
-        "INSERT INTO products (code, name, category, cash_flow_direction, default_cost_amount, is_favorite, sort_order)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id, code, name, category, cash_flow_direction, default_cost_amount,
-                   is_favorite, sort_order, is_active, created_at, updated_at",
+    let created = sqlx::query_as::<_, ProductDto>(&format!(
+        "INSERT INTO products (code, name, category, cash_flow_direction, default_cost_amount, is_favorite, sort_order,
+                               short_name, provider_group, provider_label, default_channel, interbank_extra_cost, accent)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         RETURNING {PRODUCT_COLS}"),
     )
     .bind(&code)
     .bind(&name)
@@ -270,6 +430,12 @@ pub async fn create_product_handler(
     .bind(default_cost)
     .bind(is_favorite)
     .bind(sort_order)
+    .bind(&short_name)
+    .bind(&provider_group)
+    .bind(&provider_label)
+    .bind(&default_channel)
+    .bind(interbank_extra_cost)
+    .bind(&accent)
     .fetch_one(&mut *tx)
     .await
     .map_err(|err| {
@@ -309,13 +475,12 @@ pub async fn update_product_handler(
     let pool = state.require_db()?;
     let mut tx = pool.begin().await?;
 
-    let existing = sqlx::query_as::<_, ProductDto>(
-        "SELECT id, code, name, category, cash_flow_direction, default_cost_amount,
-                is_favorite, sort_order, is_active, created_at, updated_at
+    let existing = sqlx::query_as::<_, ProductDto>(&format!(
+        "SELECT {PRODUCT_COLS}
          FROM products
          WHERE id = $1
-         FOR UPDATE",
-    )
+         FOR UPDATE"
+    ))
     .bind(id)
     .fetch_optional(&mut *tx)
     .await?
@@ -370,8 +535,18 @@ pub async fn update_product_handler(
         Some(c) => c,
         None => existing.default_cost_amount,
     };
+    let (short_name, provider_group, provider_label, default_channel, interbank_extra_cost, accent) =
+        normalize_product_extras(
+            payload.short_name,
+            payload.provider_group,
+            payload.provider_label,
+            payload.default_channel,
+            payload.interbank_extra_cost,
+            payload.accent,
+            Some(&existing),
+        )?;
 
-    let updated = sqlx::query_as::<_, ProductDto>(
+    let updated = sqlx::query_as::<_, ProductDto>(&format!(
         "UPDATE products
          SET name = $1,
              category = $2,
@@ -381,11 +556,16 @@ pub async fn update_product_handler(
              sort_order = $6,
              is_active = $7,
              deactivated_at = CASE WHEN $7 THEN NULL ELSE COALESCE(deactivated_at, NOW()) END,
+             short_name = $9,
+             provider_group = $10,
+             provider_label = $11,
+             default_channel = $12,
+             interbank_extra_cost = $13,
+             accent = $14,
              updated_at = NOW()
          WHERE id = $8
-         RETURNING id, code, name, category, cash_flow_direction, default_cost_amount,
-                   is_favorite, sort_order, is_active, created_at, updated_at",
-    )
+         RETURNING {PRODUCT_COLS}"
+    ))
     .bind(&next_name)
     .bind(&next_cat)
     .bind(&next_dir)
@@ -394,6 +574,12 @@ pub async fn update_product_handler(
     .bind(payload.sort_order.unwrap_or(existing.sort_order))
     .bind(payload.is_active.unwrap_or(existing.is_active))
     .bind(id)
+    .bind(&short_name)
+    .bind(&provider_group)
+    .bind(&provider_label)
+    .bind(&default_channel)
+    .bind(interbank_extra_cost)
+    .bind(&accent)
     .fetch_one(&mut *tx)
     .await?;
 
@@ -423,16 +609,14 @@ pub async fn list_profit_rules_handler(
     let rows = match user.role {
         UserRole::Owner => {
             let include_inactive = q.include_inactive.unwrap_or(false);
-            sqlx::query_as::<_, ProfitRuleDto>(
-                "SELECT id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                        profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
-                        is_active, created_at, updated_at
+            sqlx::query_as::<_, ProfitRuleDto>(&format!(
+                "SELECT {RULE_COLS}
                  FROM profit_rules
                  WHERE ($1::uuid IS NULL OR product_id = $1)
                    AND ($2::uuid IS NULL OR outlet_id = $2)
                    AND ($3::boolean = TRUE OR is_active = TRUE)
-                 ORDER BY product_id ASC, outlet_id NULLS FIRST, min_amount ASC",
-            )
+                 ORDER BY product_id ASC, outlet_id NULLS FIRST, min_amount ASC"
+            ))
             .bind(q.product_id)
             .bind(q.outlet_id)
             .bind(include_inactive)
@@ -441,16 +625,14 @@ pub async fn list_profit_rules_handler(
         }
         UserRole::Staff => {
             let staff_outlet = user.outlet_id.ok_or(AppError::Forbidden)?;
-            sqlx::query_as::<_, ProfitRuleDto>(
-                "SELECT id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                        profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
-                        is_active, created_at, updated_at
+            sqlx::query_as::<_, ProfitRuleDto>(&format!(
+                "SELECT {RULE_COLS}
                  FROM profit_rules
                  WHERE is_active = TRUE
                    AND (outlet_id IS NULL OR outlet_id = $1)
                    AND ($2::uuid IS NULL OR product_id = $2)
-                 ORDER BY product_id ASC, outlet_id NULLS LAST, min_amount ASC",
-            )
+                 ORDER BY product_id ASC, outlet_id NULLS LAST, min_amount ASC"
+            ))
             .bind(staff_outlet)
             .bind(q.product_id)
             .fetch_all(pool)
@@ -479,6 +661,9 @@ pub async fn create_profit_rule_handler(
         min_profit: payload.min_profit.unwrap_or(0),
         max_profit: payload.max_profit,
         rounding_unit: payload.rounding_unit.unwrap_or(1000),
+        tier_step: payload.tier_step.unwrap_or(0),
+        tier_fee: payload.tier_fee.unwrap_or(0),
+        interbank_profit_add: payload.interbank_profit_add.unwrap_or(0),
         is_active: true,
     };
 
@@ -488,16 +673,14 @@ pub async fn create_profit_rule_handler(
     let mut tx = pool.begin().await?;
 
     // Kunci & cek anti-overlap untuk pasangan (outlet_id, product_id) yang sama
-    let existing_dtos = sqlx::query_as::<_, ProfitRuleDto>(
-        "SELECT id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
-                is_active, created_at, updated_at
+    let existing_dtos = sqlx::query_as::<_, ProfitRuleDto>(&format!(
+        "SELECT {RULE_COLS}
          FROM profit_rules
          WHERE product_id = $1
            AND is_active = TRUE
            AND (($2::uuid IS NULL AND outlet_id IS NULL) OR outlet_id = $2)
-         FOR UPDATE",
-    )
+         FOR UPDATE"
+    ))
     .bind(candidate.product_id)
     .bind(candidate.outlet_id)
     .fetch_all(&mut *tx)
@@ -506,15 +689,14 @@ pub async fn create_profit_rule_handler(
     let existing_domain: Vec<ProfitRule> = existing_dtos.iter().map(dto_to_domain_rule).collect();
     check_no_overlap(&candidate, &existing_domain)?;
 
-    let created = sqlx::query_as::<_, ProfitRuleDto>(
+    let created = sqlx::query_as::<_, ProfitRuleDto>(&format!(
         "INSERT INTO profit_rules
             (outlet_id, product_id, calc_mode, min_amount, max_amount, profit_amount,
-             rate_bps, min_profit, max_profit, rounding_unit, is_active)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
-         RETURNING id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                   profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
-                   is_active, created_at, updated_at",
-    )
+             rate_bps, min_profit, max_profit, rounding_unit, tier_step, tier_fee,
+             interbank_profit_add, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, TRUE)
+         RETURNING {RULE_COLS}"
+    ))
     .bind(candidate.outlet_id)
     .bind(candidate.product_id)
     .bind(calc_mode_to_db(candidate.calc_mode))
@@ -525,6 +707,9 @@ pub async fn create_profit_rule_handler(
     .bind(candidate.min_profit)
     .bind(candidate.max_profit)
     .bind(candidate.rounding_unit)
+    .bind(candidate.tier_step)
+    .bind(candidate.tier_fee)
+    .bind(candidate.interbank_profit_add)
     .fetch_one(&mut *tx)
     .await
     .map_err(|err| {
@@ -564,14 +749,12 @@ pub async fn update_profit_rule_handler(
     let pool = state.require_db()?;
     let mut tx = pool.begin().await?;
 
-    let existing = sqlx::query_as::<_, ProfitRuleDto>(
-        "SELECT id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
-                is_active, created_at, updated_at
+    let existing = sqlx::query_as::<_, ProfitRuleDto>(&format!(
+        "SELECT {RULE_COLS}
          FROM profit_rules
          WHERE id = $1
-         FOR UPDATE",
-    )
+         FOR UPDATE"
+    ))
     .bind(id)
     .fetch_optional(&mut *tx)
     .await?
@@ -591,23 +774,26 @@ pub async fn update_profit_rule_handler(
         min_profit: payload.min_profit.unwrap_or(existing.min_profit),
         max_profit: payload.max_profit.unwrap_or(existing.max_profit),
         rounding_unit: payload.rounding_unit.unwrap_or(existing.rounding_unit),
+        tier_step: payload.tier_step.unwrap_or(existing.tier_step),
+        tier_fee: payload.tier_fee.unwrap_or(existing.tier_fee),
+        interbank_profit_add: payload
+            .interbank_profit_add
+            .unwrap_or(existing.interbank_profit_add),
         is_active: payload.is_active.unwrap_or(existing.is_active),
     };
 
     validate_rule(&candidate)?;
 
     if candidate.is_active {
-        let siblings = sqlx::query_as::<_, ProfitRuleDto>(
-            "SELECT id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                    profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
-                    is_active, created_at, updated_at
+        let siblings = sqlx::query_as::<_, ProfitRuleDto>(&format!(
+            "SELECT {RULE_COLS}
              FROM profit_rules
              WHERE product_id = $1
                AND id <> $2
                AND is_active = TRUE
                AND (($3::uuid IS NULL AND outlet_id IS NULL) OR outlet_id = $3)
-             FOR UPDATE",
-        )
+             FOR UPDATE"
+        ))
         .bind(candidate.product_id)
         .bind(id)
         .bind(candidate.outlet_id)
@@ -618,7 +804,7 @@ pub async fn update_profit_rule_handler(
         check_no_overlap(&candidate, &sibling_rules)?;
     }
 
-    let updated = sqlx::query_as::<_, ProfitRuleDto>(
+    let updated = sqlx::query_as::<_, ProfitRuleDto>(&format!(
         "UPDATE profit_rules
          SET calc_mode = $1,
              min_amount = $2,
@@ -628,13 +814,14 @@ pub async fn update_profit_rule_handler(
              min_profit = $6,
              max_profit = $7,
              rounding_unit = $8,
-             is_active = $9,
+             tier_step = $9,
+             tier_fee = $10,
+             interbank_profit_add = $11,
+             is_active = $12,
              updated_at = NOW()
-         WHERE id = $10
-         RETURNING id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                   profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
-                   is_active, created_at, updated_at",
-    )
+         WHERE id = $13
+         RETURNING {RULE_COLS}"
+    ))
     .bind(calc_mode_to_db(candidate.calc_mode))
     .bind(candidate.min_amount)
     .bind(candidate.max_amount)
@@ -643,6 +830,9 @@ pub async fn update_profit_rule_handler(
     .bind(candidate.min_profit)
     .bind(candidate.max_profit)
     .bind(candidate.rounding_unit)
+    .bind(candidate.tier_step)
+    .bind(candidate.tier_fee)
+    .bind(candidate.interbank_profit_add)
     .bind(candidate.is_active)
     .bind(id)
     .fetch_one(&mut *tx)
@@ -671,12 +861,11 @@ pub async fn quote_profit_handler(
 ) -> Result<Json<ApiSuccess<ProfitQuoteResponse>>, AppError> {
     let pool = state.require_db()?;
 
-    let product = sqlx::query_as::<_, ProductDto>(
-        "SELECT id, code, name, category, cash_flow_direction, default_cost_amount,
-                is_favorite, sort_order, is_active, created_at, updated_at
+    let product = sqlx::query_as::<_, ProductDto>(&format!(
+        "SELECT {PRODUCT_COLS}
          FROM products
-         WHERE id = $1 AND is_active = TRUE",
-    )
+         WHERE id = $1 AND is_active = TRUE"
+    ))
     .bind(q.product_id)
     .fetch_optional(pool)
     .await?
@@ -684,15 +873,13 @@ pub async fn quote_profit_handler(
 
     let effective_outlet = user.effective_outlet_id(q.outlet_id);
 
-    let rule_dtos = sqlx::query_as::<_, ProfitRuleDto>(
-        "SELECT id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
-                is_active, created_at, updated_at
+    let rule_dtos = sqlx::query_as::<_, ProfitRuleDto>(&format!(
+        "SELECT {RULE_COLS}
          FROM profit_rules
          WHERE product_id = $1
            AND is_active = TRUE
-           AND (outlet_id IS NULL OR outlet_id = $2)",
-    )
+           AND (outlet_id IS NULL OR outlet_id = $2)"
+    ))
     .bind(q.product_id)
     .bind(effective_outlet)
     .fetch_all(pool)
@@ -701,8 +888,21 @@ pub async fn quote_profit_handler(
     let rules: Vec<ProfitRule> = rule_dtos.iter().map(dto_to_domain_rule).collect();
     let lookup_outlet = effective_outlet.unwrap_or_else(Uuid::nil);
 
+    let provider = q
+        .provider
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| p.chars().take(40).collect::<String>());
+    let is_interbank = is_interbank_provider(&product.provider_group, provider.as_deref());
+    let cost_amount = effective_cost_amount(
+        product.default_cost_amount,
+        product.interbank_extra_cost,
+        is_interbank,
+    );
+
     let (profit_amount, matched_rule_id, calc_mode) =
-        match resolve_profit(&rules, lookup_outlet, q.product_id, q.amount) {
+        match resolve_profit(&rules, lookup_outlet, q.product_id, q.amount, is_interbank) {
             Some((profit, rid)) => {
                 let mode = rules.iter().find(|r| r.id == rid).map(|r| r.calc_mode);
                 (profit, Some(rid), mode)
@@ -710,8 +910,7 @@ pub async fn quote_profit_handler(
             None => (0, None, None),
         };
 
-    let amounts =
-        compute_transaction_amounts(q.amount, profit_amount, product.default_cost_amount)?;
+    let amounts = compute_transaction_amounts(q.amount, profit_amount, cost_amount)?;
 
     Ok(Json(ApiSuccess {
         data: ProfitQuoteResponse {
@@ -720,10 +919,13 @@ pub async fn quote_profit_handler(
             matched_rule_id,
             calc_mode,
             profit_amount: amounts.profit_amount,
-            default_cost_amount: amounts.cost_amount,
+            default_cost_amount: product.default_cost_amount,
             total_amount: amounts.total_amount,
             net_profit: amounts.net_profit,
             cash_flow_direction: product.cash_flow_direction,
+            cost_amount: amounts.cost_amount,
+            is_interbank,
+            provider,
         },
     }))
 }

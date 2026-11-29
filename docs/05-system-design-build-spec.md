@@ -134,6 +134,12 @@ erDiagram
 | `category` | `varchar(30)` | Tidak | — | Index | `PERBANKAN`, `EWALLET`, `EMONEY`, `TAGIHAN_PPOB`, `ANGSURAN`, `PULSA_DATA`, `VOUCHER_ACC`, `LAINNYA` |
 | `cash_flow_direction` | `varchar(16)` | Tidak | `'INFLOW'` | `CHECK IN ('INFLOW','OUTFLOW')` | Arah uang fisik laci saat transaksi: `OUTFLOW` untuk Tarik Tunai (laci keluar), `INFLOW` untuk Setor/Transfer/PPOB/Konter (`BR-18`) |
 | `default_cost_amount` | `bigint` | Tidak | `0` | `>= 0` | Biaya bank/biller default |
+| `short_name` | `varchar(40)` | Ya | `null` | — | Label pendek tombol kasir (`Pulsa / Data`) *(29 Nov 2026)* |
+| `provider_group` | `varchar(20)` | Tidak | `'NONE'` | `CHECK IN ('BANK','EWALLET','BILLER','OPERATOR','NONE')` | Kelompok pilihan bank/e-wallet/biller/operator di form kasir *(29 Nov 2026)* |
+| `provider_label` | `varchar(60)` | Ya | `null` | — | Teks label pemilih provider (`Bank Tujuan`) |
+| `default_channel` | `varchar(20)` | Tidak | `'EDC_FISIK'` | `CHECK IN ('EDC_FISIK','BRILINK_MOBILE','LAINNYA')` | Kanal bawaan saat produk dipilih |
+| `interbank_extra_cost` | `bigint` | Tidak | `0` | `>= 0` | Tambahan biaya bank bila provider bukan BRI (`BR-01` mode `TIER_STEP`) |
+| `accent` | `varchar(20)` | Ya | `null` | — | Warna aksen kartu produk di UI |
 | `is_favorite` | `boolean` | Tidak | `false` | Index | Masuk 6–8 tombol favorit di `SCR-02` |
 | `sort_order` | `int` | Tidak | `100` | — | Urutan tampilan tombol |
 | `is_active` | `boolean` | Tidak | `true` | Index | Soft deactivate |
@@ -145,7 +151,7 @@ erDiagram
 | `id` | `uuid` | Tidak | `gen_random_uuid()` | PK | — |
 | `outlet_id` | `uuid` | Ya | `null` | FK `outlets.id`, Index | `null` = tarif global semua gerai; terisi = khusus gerai tsb |
 | `product_id` | `uuid` | Tidak | — | FK `products.id`, Index | Produk terkait |
-| `calc_mode` | `varchar(20)` | Tidak | `'FLAT_TIER'` | `CHECK IN ('FLAT_TIER','PERCENTAGE','SELL_MINUS_COST')` | Mode hitung tarif (`BR-01`) |
+| `calc_mode` | `varchar(20)` | Tidak | `'FLAT_TIER'` | `CHECK IN ('FLAT_TIER','PERCENTAGE','SELL_MINUS_COST','TIER_STEP')` | Mode hitung tarif (`BR-01`); `TIER_STEP` ditambahkan 29 Nov 2026 |
 | `min_amount` | `bigint` | Tidak | `0` | `>= 0` | Batas bawah nominal (inklusif) |
 | `max_amount` | `bigint` | Tidak | — | `>= min_amount` | Batas atas nominal (inklusif) |
 | `profit_amount` | `bigint` | Tidak | `0` | `>= 0` | Keuntungan bulat Rupiah (untuk `FLAT_TIER` & default `SELL_MINUS_COST`) |
@@ -153,6 +159,9 @@ erDiagram
 | `min_profit` | `bigint` | Tidak | `0` | `>= 0` | Batas minimal keuntungan (floor untuk mode `PERCENTAGE`) |
 | `max_profit` | `bigint` | Ya | `null` | `>= min_profit` | Batas maksimal opsional (cap untuk mode `PERCENTAGE`) |
 | `rounding_unit` | `int` | Tidak | `1000` | `CHECK IN (1, 500, 1000)` | Pembulatan ke atas hasil persentase ke kelipatan Rp500 / Rp1.000 |
+| `tier_step` | `bigint` | Tidak | `0` | `>= 0`; `calc_mode <> 'TIER_STEP' OR tier_step >= 1` | `TIER_STEP`: kelipatan nominal yang menambah admin (`Rp1.000.000`) |
+| `tier_fee` | `bigint` | Tidak | `0` | `>= 0` | `TIER_STEP`: tambahan admin per kelipatan `tier_step` |
+| `interbank_profit_add` | `bigint` | Tidak | `0` | `>= 0` | `TIER_STEP`: tambahan admin bila provider bukan BRI |
 | `is_active` | `boolean` | Tidak | `true` | — | — |
 | `created_at` / `updated_at` | `timestamptz` | Tidak | `now()` | — | UTC |
 
@@ -173,6 +182,7 @@ erDiagram
 | `total_amount` | `bigint` | Tidak | — | `= principal_amount + profit_amount` | Total pelanggan (`BR-02`) |
 | `net_profit` | `bigint` | Tidak | — | `= profit_amount - cost_amount` | Laba bersih transaksi (`BR-03`) |
 | `is_profit_overridden` | `boolean` | Tidak | `false` | — | `true` jika pegawai ubah tarif default |
+| `provider` | `varchar(40)` | Ya | `null` | — | Bank / e-wallet / biller / operator pilihan kasir (`BCA`, `DANA`); menentukan tarif antar bank *(29 Nov 2026)* |
 | `reference_no` | `varchar(40)` | Ya | `null` | — | No referensi struk / 4 digit akhir tujuan |
 | `note` | `varchar(200)` | Ya | `null` | — | Catatan singkat opsional |
 | `status` | `varchar(20)` | Tidak | `'POSTED'` | `CHECK IN ('POSTED','PENDING_VOID','VOIDED')`, Index | Lihat Lifecycle `2.2` |

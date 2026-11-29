@@ -54,6 +54,17 @@ export const CALC_MODES = [
   "FLAT_TIER",
   "PERCENTAGE",
   "SELL_MINUS_COST",
+  // Keputusan Owner 29 Nov 2026 (ikut prototype RapiUI): admin dasar +
+  // biaya per kelipatan nominal + tambahan antar bank.
+  "TIER_STEP",
+] as const;
+/** Kelompok pilihan bank / e-wallet / biller / operator pada form kasir. */
+export const PROVIDER_GROUPS = [
+  "BANK",
+  "EWALLET",
+  "BILLER",
+  "OPERATOR",
+  "NONE",
 ] as const;
 export const ROUNDING_UNITS = [1, 500, 1000] as const;
 export const TX_CHANNELS = ["EDC_FISIK", "BRILINK_MOBILE", "LAINNYA"] as const;
@@ -188,12 +199,28 @@ export const products = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     code: varchar("code", { length: 30 }).notNull().unique(),
     name: varchar("name", { length: 80 }).notNull(),
+    /** Label pendek untuk tombol kasir (`Pulsa / Data`). */
+    shortName: varchar("short_name", { length: 40 }),
     category: varchar("category", { length: 30 }).notNull(),
     /** Arah uang fisik laci saat transaksi (`BR-18`). */
     cashFlowDirection: varchar("cash_flow_direction", { length: 16 })
       .notNull()
       .default("INFLOW"),
+    /** Kelompok provider yang dipilih kasir (bank tujuan, e-wallet, dst). */
+    providerGroup: varchar("provider_group", { length: 20 })
+      .notNull()
+      .default("NONE"),
+    /** Teks label pemilih provider di form (`Bank Tujuan`). */
+    providerLabel: varchar("provider_label", { length: 60 }),
+    /** Kanal bawaan saat produk dipilih di form kasir. */
+    defaultChannel: varchar("default_channel", { length: 20 })
+      .notNull()
+      .default("EDC_FISIK"),
     defaultCostAmount: money("default_cost_amount").notNull().default(0),
+    /** Tambahan biaya bank bila provider bukan BRI (antar bank). */
+    interbankExtraCost: money("interbank_extra_cost").notNull().default(0),
+    /** Warna aksen kartu produk di UI. */
+    accent: varchar("accent", { length: 20 }),
     isFavorite: boolean("is_favorite").notNull().default(false),
     sortOrder: integer("sort_order").notNull().default(100),
     isActive: boolean("is_active").notNull().default(true),
@@ -213,6 +240,18 @@ export const products = pgTable(
     check(
       "products_default_cost_amount_check",
       sql`default_cost_amount >= 0`
+    ),
+    check(
+      "products_provider_group_check",
+      inList("provider_group", PROVIDER_GROUPS)
+    ),
+    check(
+      "products_default_channel_check",
+      inList("default_channel", TX_CHANNELS)
+    ),
+    check(
+      "products_interbank_extra_cost_check",
+      sql`interbank_extra_cost >= 0`
     ),
   ]
 );
@@ -240,6 +279,12 @@ export const profitRules = pgTable(
     minProfit: money("min_profit").notNull().default(0),
     maxProfit: money("max_profit"),
     roundingUnit: integer("rounding_unit").notNull().default(1000),
+    /** `TIER_STEP`: kelipatan nominal yang menambah biaya (`Rp1.000.000`). */
+    tierStep: money("tier_step").notNull().default(0),
+    /** `TIER_STEP`: tambahan admin per kelipatan `tier_step`. */
+    tierFee: money("tier_fee").notNull().default(0),
+    /** `TIER_STEP`: tambahan admin bila provider bukan BRI. */
+    interbankProfitAdd: money("interbank_profit_add").notNull().default(0),
     isActive: boolean("is_active").notNull().default(true),
     createdAt,
     updatedAt,
@@ -270,6 +315,17 @@ export const profitRules = pgTable(
     check(
       "profit_rules_percentage_requires_rate_check",
       sql`calc_mode <> 'PERCENTAGE' OR rate_bps >= 1`
+    ),
+    check("profit_rules_tier_step_check", sql`tier_step >= 0`),
+    check("profit_rules_tier_fee_check", sql`tier_fee >= 0`),
+    check(
+      "profit_rules_interbank_profit_add_check",
+      sql`interbank_profit_add >= 0`
+    ),
+    // Mode TIER_STEP wajib punya kelipatan nominal yang valid.
+    check(
+      "profit_rules_tier_step_requires_step_check",
+      sql`calc_mode <> 'TIER_STEP' OR tier_step >= 1`
     ),
   ]
 );
@@ -305,6 +361,8 @@ export const transactions = pgTable(
     isProfitOverridden: boolean("is_profit_overridden")
       .notNull()
       .default(false),
+    /** Bank / e-wallet / biller / operator yang dipilih kasir (`BCA`, `DANA`). */
+    provider: varchar("provider", { length: 40 }),
     /** Maks 4 digit akhir rekening/kartu — bukan nomor penuh (UU PDP). */
     referenceNo: varchar("reference_no", { length: 40 }),
     note: varchar("note", { length: 200 }),
@@ -721,6 +779,7 @@ export type UserRole = (typeof USER_ROLES)[number];
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
 export type CashFlowDirection = (typeof CASH_FLOW_DIRECTIONS)[number];
 export type CalcMode = (typeof CALC_MODES)[number];
+export type ProviderGroup = (typeof PROVIDER_GROUPS)[number];
 export type TxChannel = (typeof TX_CHANNELS)[number];
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type TxStatus = (typeof TX_STATUSES)[number];

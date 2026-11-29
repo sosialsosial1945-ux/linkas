@@ -1,371 +1,247 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
+import { useEffect, useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
-  Clock3,
-  Plus,
-  RefreshCw,
-  Repeat2,
-  Search,
+  Banknote,
+  CreditCard,
+  FileText,
+  Repeat,
+  Send,
+  Smartphone,
+  Wallet,
 } from "lucide-react";
+import Link from "next/link";
 import { useKasirContext } from "@/components/layout/KasirContext";
-import { apiFetch, LinkKasApiError } from "@/lib/api/client";
-import { mascotForProduct } from "@/lib/mascots";
-import { formatRupiah, formatWibDate } from "@/lib/utils";
-import type { KasirTodaySummaryResponse } from "@/types/api";
+import { LinkasIllustration } from "@/components/linkas/LinkasBrand";
+import {
+  PAYMENT_METHOD_LABEL,
+  CHANNEL_LABEL,
+  formatRp,
+  formatTxTitle,
+  productShortName,
+  providersFor,
+  timeLabelWib,
+} from "@/lib/linkas/format";
 
+function productIcon(code: string) {
+  switch (code) {
+    case "TARIK_TUNAI":
+      return ArrowUpRight;
+    case "TRANSFER_BANK":
+      return Send;
+    case "SETOR_TUNAI":
+      return ArrowDownLeft;
+    case "TOPUP_EWALLET":
+      return Wallet;
+    case "BAYAR_TAGIHAN":
+      return FileText;
+    default:
+      return Smartphone;
+  }
+}
+
+/** SCR-02 Beranda kasir — port tab "kasir" prototype RapiUI. */
 export default function KasirHomePage() {
-  const { user, products } = useKasirContext();
-  const [summary, setSummary] = useState<KasirTodaySummaryResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [showAllProducts, setShowAllProducts] = useState(false);
+  const { products, summary, transactions, openTxSheet, openReceipt } = useKasirContext();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const outletParam = user.outletId ? `?outletId=${user.outletId}` : "";
-      const sumRes = await apiFetch<KasirTodaySummaryResponse>(
-        `/api/v1/kasir/today-summary${outletParam}`
-      );
-      setSummary(sumRes);
-    } catch (err) {
-      setError(
-        err instanceof LinkKasApiError
-          ? err.message
-          : "Aduh, ada sedikit gangguan sistem. Muat ulang halaman atau coba lagi nanti, ya."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [user.outletId]);
-
+  // `/kasir?catat=1` (dari route lama /kasir/transaksi-baru) langsung membuka sheet.
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    if (searchParams.get("catat") === "1" && products.length > 0) {
+      openTxSheet();
+      router.replace("/kasir");
+    }
+  }, [openTxSheet, products.length, router, searchParams]);
 
-  const favoriteProducts = useMemo(
-    () => products.filter((p) => p.isFavorite).slice(0, 8),
-    [products]
+  const ledger = summary?.ledger ?? null;
+  const todayNetProfit = ledger?.grossProfit ?? 0;
+  const activeCount = ledger?.postedCount ?? 0;
+  // Keputusan 29 Nov 2026: tanpa saldo berjalan; yang tampil arus hari ini (`BR-18`).
+  const physicalCashToday = ledger?.physicalCashNetDelta ?? 0;
+  const nonCashToday = ledger
+    ? ledger.nonCashTransfer + ledger.nonCashQris + ledger.nonCashDebitEdc
+    : 0;
+
+  const lastTemplate = summary?.lastPostedTxTemplate ?? null;
+  const lastProduct = useMemo(
+    () => (lastTemplate ? products.find((p) => p.id === lastTemplate.productId) ?? null : null),
+    [lastTemplate, products]
   );
 
-  const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
-      (p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)
-    );
-  }, [products, search]);
-
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="h-36 animate-pulse rounded-3xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-        <div className="grid grid-cols-2 gap-3">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-20 animate-pulse rounded-2xl" style={{ backgroundColor: "var(--bg-subtle)" }} />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !summary) {
-    return (
-      <div
-        className="rounded-3xl border p-6 text-center"
-        style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-      >
-        <div
-          className="mx-auto mb-3 h-20 w-20 overflow-hidden rounded-2xl border"
-          style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
-        >
-          <Image
-            src="/illustrations/tanpa-internet.webp"
-            alt="Ilustrasi gangguan koneksi LinKas"
-            width={80}
-            height={80}
-            className="h-full w-full object-cover"
-          />
-        </div>
-        <h1 className="text-lg font-bold">Gagal memuat ringkasan gerai</h1>
-        <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>
-          {error ?? "Muat ulang halaman atau coba lagi nanti, ya."}
-        </p>
-        <button type="button" onClick={loadData} className="lk-btn-primary mt-4">
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          <span>Muat Ulang</span>
-        </button>
-      </div>
-    );
-  }
-
-  const { ledger } = summary;
-  const totalNonCash = ledger.nonCashTransfer + ledger.nonCashQris + ledger.nonCashDebitEdc;
-  const repeatTpl = summary.lastPostedTxTemplate;
-
   return (
-    <div className="space-y-4">
-      {/* Banner Hold Cash CP-004 saat ada transaksi PENDING_VOID */}
-      {ledger.pendingVoidCount > 0 && (
-        <Link
-          href="/kasir/riwayat?status=PENDING_VOID"
-          className="flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs transition-opacity hover:opacity-95"
-          style={{
-            backgroundColor: "var(--status-warning-soft)",
-            borderColor: "color-mix(in srgb, var(--status-warning) 35%, transparent)",
-            color: "var(--status-warning)",
-          }}
-        >
-          <Clock3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p className="leading-snug font-semibold">
-            {ledger.pendingVoidCount} transaksi ({formatRupiah(ledger.pendingVoidHeldAmount)}) ditahan — menunggu Owner.
-          </p>
-        </Link>
-      )}
-
-      {/* Kartu Ringkasan Hari Ini (BR-18: Uang Fisik Laci vs Non-Tunai) */}
-      <section
-        className="rounded-3xl border p-5 shadow-sm"
-        style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div
-              className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border"
-              style={{
-                backgroundColor: "var(--bg-mascot-frame)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <Image
-                src="/illustrations/catat-transaksi.webp"
-                alt=""
-                width={48}
-                height={48}
-                className="h-full w-full object-cover"
-                priority
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-                {formatWibDate(`${summary.businessDate}T12:00:00+07:00`)}
-              </p>
-              <h1 className="mt-0.5 truncate text-lg font-bold leading-snug">
-                {summary.outletName}
-              </h1>
-            </div>
+    <>
+      {/* Kartu ringkasan gradien BRI */}
+      <section className="linkas-hero-bri-card space-y-3.5 rounded-2xl border border-[#3898F0]/30 p-4 text-white shadow-[0_16px_34px_-12px_rgba(0,82,156,0.52)]">
+        <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
+          <div>
+            <p className="text-[11px] font-medium text-sky-100/85">Laba bersih hari ini</p>
+            <p className="mt-0.5 font-display text-2xl font-bold text-white tabular-nums">
+              {formatRp(todayNetProfit)}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={loadData}
-            aria-label="Segarkan ringkasan"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
-            style={{
-              backgroundColor: "var(--bg-elevated)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-secondary)",
-            }}
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div
-            className="rounded-2xl border p-3.5"
-            style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
-          >
-            <p className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-              Kas fisik
-            </p>
-            <p className="tabular-rupiah mt-1 text-lg font-bold">
-              {ledger.physicalCashNetDelta > 0 ? "+" : ""}
-              {formatRupiah(ledger.physicalCashNetDelta)}
-            </p>
-            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
-              <span className="inline-flex items-center gap-0.5">
-                <ArrowDownLeft className="h-3 w-3" style={{ color: "var(--status-success)" }} aria-hidden="true" />
-                {formatRupiah(ledger.physicalCashIn)}
-              </span>
-              <span className="inline-flex items-center gap-0.5">
-                <ArrowUpRight className="h-3 w-3" style={{ color: "var(--accent-warm)" }} aria-hidden="true" />
-                {formatRupiah(ledger.physicalCashOut)}
-              </span>
-            </div>
-          </div>
-
-          <div
-            className="rounded-2xl border p-3.5"
-            style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
-          >
-            <p className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
-              Non-tunai
-            </p>
-            <p className="tabular-rupiah mt-1 text-lg font-bold">{formatRupiah(totalNonCash)}</p>
-            <p className="mt-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
-              {ledger.postedCount} trx · Laba {formatRupiah(ledger.grossProfit)}
-            </p>
+          <div className="text-right">
+            <p className="text-[11px] text-sky-100/80">Transaksi aktif</p>
+            <p className="mt-0.5 font-mono text-base font-bold text-white tabular-nums">{activeCount} trx</p>
           </div>
         </div>
-
-        {summary.openReceivableCount > 0 && (
-          <Link
-            href="/kasir/pengeluaran?tab=piutang"
-            className="mt-3 flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-medium"
-            style={{
-              backgroundColor: "var(--accent-warm-soft)",
-              borderColor: "color-mix(in srgb, var(--accent-warm) 30%, transparent)",
-              color: "var(--accent-warm)",
-            }}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{summary.openReceivableCount} piutang aktif</span>
-            </span>
-            <span className="tabular-rupiah font-bold">
-              {formatRupiah(summary.openReceivableRemaining)}
-            </span>
-          </Link>
-        )}
-      </section>
-
-      {/* Tombol Cepat Ulangi Terakhir (US-003) */}
-      {repeatTpl && (
-        <Link
-          href={`/kasir/transaksi-baru?productId=${repeatTpl.productId}&channel=${repeatTpl.channel}&paymentMethod=${repeatTpl.paymentMethod}`}
-          className="flex min-h-[54px] items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition-colors"
-          style={{
-            backgroundColor: "var(--accent-primary-soft)",
-            borderColor: "color-mix(in srgb, var(--accent-primary) 30%, transparent)",
-            color: "var(--accent-primary)",
-          }}
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <Repeat2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight">Ulangi Terakhir</p>
-              <p className="truncate text-xs opacity-90">
-                {repeatTpl.productName} · {repeatTpl.channel.replace("_", " ")} ·{" "}
-                {repeatTpl.paymentMethod.replace("_", " ")}
-              </p>
-            </div>
-          </div>
-          <Plus className="h-5 w-5 shrink-0" aria-hidden="true" />
-        </Link>
-      )}
-
-      {/* Grid Produk Favorit (2 Kolom Mobile, Touch Target >= 72px) */}
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold">Transaksi cepat</h2>
-          <button
-            type="button"
-            onClick={() => setShowAllProducts((v) => !v)}
-            className="text-xs font-semibold underline-offset-2 hover:underline"
-            style={{ color: "var(--accent-primary)" }}
-          >
-            {showAllProducts ? "Favorit" : `Semua (${products.length})`}
-          </button>
-        </div>
-
-        {showAllProducts && (
-          <div className="relative mb-3">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
-              style={{ color: "var(--text-muted)" }}
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari produk…"
-              aria-label="Cari produk"
-              className="lk-input lk-input-search"
-            />
-          </div>
-        )}
 
         <div className="grid grid-cols-2 gap-2.5">
-          {(showAllProducts ? filteredProducts : favoriteProducts).map((product) => (
-            <Link
-              key={product.id}
-              href={`/kasir/transaksi-baru?productId=${product.id}`}
-              className="flex min-h-[76px] items-center gap-2.5 rounded-2xl border p-3 transition-colors hover:border-[var(--accent-primary)]"
-              style={{
-                backgroundColor: "var(--bg-surface)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <div
-                className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border"
-                style={{
-                  backgroundColor: "var(--bg-mascot-frame)",
-                  borderColor: "var(--border-subtle)",
-                }}
-              >
-                <Image
-                  src={mascotForProduct(product)}
-                  alt=""
-                  width={44}
-                  height={44}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <span className="line-clamp-2 block text-xs font-bold leading-snug">
-                  {product.name}
-                </span>
-                <p
-                  className="mt-0.5 text-[11px] font-medium"
-                  style={{
-                    color:
-                      product.cashFlowDirection === "OUTFLOW"
-                        ? "var(--accent-warm)"
-                        : "var(--accent-cyan)",
-                  }}
-                >
-                  {product.cashFlowDirection === "OUTFLOW" ? "Kas keluar" : "Kas masuk"}
-                </p>
-              </div>
-            </Link>
-          ))}
-        </div>
-
-        {ledger.postedCount === 0 && (
-          <div
-            className="mt-4 flex items-center gap-3.5 rounded-2xl border p-4"
-            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
-          >
-            <div
-              className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border"
-              style={{ backgroundColor: "var(--bg-mascot-frame)", borderColor: "var(--border-subtle)" }}
-            >
-              <Image
-                src="/illustrations/belum-ada-transaksi.webp"
-                alt="Belum ada transaksi hari ini"
-                width={56}
-                height={56}
-                className="h-full w-full object-cover"
-              />
+          <div className="rounded-xl border border-white/15 bg-white/14 p-3 backdrop-blur-md">
+            <div className="flex items-center gap-1.5 text-[11px] text-sky-100/90">
+              <Banknote className="h-3.5 w-3.5 text-emerald-300" />
+              <span>Kas fisik hari ini</span>
             </div>
-            <div>
-              <p className="text-sm font-semibold">Belum ada transaksi</p>
-              <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
-                Pilih produk di atas untuk mulai mencatat.
+            <p className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
+              {physicalCashToday > 0 ? "+" : ""}
+              {formatRp(physicalCashToday)}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-white/15 bg-white/14 p-3 backdrop-blur-md">
+            <div className="flex items-center gap-1.5 text-[11px] text-sky-100/90">
+              <CreditCard className="h-3.5 w-3.5 text-sky-200" />
+              <span>Non-tunai hari ini</span>
+            </div>
+            <p className="mt-1 font-mono text-sm font-bold text-white tabular-nums">{formatRp(nonCashToday)}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Ulangi transaksi terakhir */}
+      {lastTemplate && lastProduct && (
+        <button
+          type="button"
+          onClick={() =>
+            openTxSheet({
+              productId: lastProduct.id,
+              principal: lastTemplate.principalAmount,
+              paymentMethod: lastTemplate.paymentMethod,
+              provider: lastTemplate.provider,
+            })
+          }
+          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[#0066C0]/20 bg-[#EBF4FC] px-4 py-3 text-left transition-colors hover:border-[#0066C0] dark:border-[#2B8CE6]/25 dark:bg-[#0D2545]"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Repeat className="h-4 w-4 shrink-0 text-[#00529C] dark:text-[#60B2FF]" />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[#14253B] dark:text-white">
+                Ulangi · {formatTxTitle(lastTemplate.productName, lastTemplate.provider)}
+              </p>
+              <p className="font-mono text-[11px] text-slate-600 tabular-nums dark:text-slate-400">
+                {formatRp(lastTemplate.principalAmount)} ({PAYMENT_METHOD_LABEL[lastTemplate.paymentMethod]})
               </p>
             </div>
           </div>
+          <span className="shrink-0 text-xs font-semibold text-[#00529C] dark:text-[#60B2FF]">Catat</span>
+        </button>
+      )}
+
+      {/* Grid layanan */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-sm font-bold text-[#14253B] dark:text-white">Pilih layanan</h2>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">Bank & e-wallet spesifik</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          {products.map((prod) => {
+            const Icon = productIcon(prod.code);
+            const isOutflow = prod.cashFlowDirection === "OUTFLOW";
+            const providers = providersFor(prod);
+            return (
+              <button
+                key={prod.id}
+                type="button"
+                onClick={() => openTxSheet({ productId: prod.id })}
+                className="flex min-h-[108px] cursor-pointer flex-col justify-between rounded-2xl border border-[#00529C]/10 bg-white p-4 text-left transition-colors hover:border-[#0066C0] dark:border-white/10 dark:bg-[#111C2E] dark:hover:border-[#3898F0]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      isOutflow
+                        ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
+                        : "bg-[#EBF4FC] text-[#00529C] dark:bg-[#0E2A4F] dark:text-[#60B2FF]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold text-slate-400">
+                    {CHANNEL_LABEL[prod.defaultChannel]}
+                  </span>
+                </div>
+                <div className="mt-3">
+                  <p className="font-display text-sm font-bold leading-tight text-[#14253B] dark:text-white">
+                    {productShortName(prod)}
+                  </p>
+                  <p className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    {providers.length > 0 ? `${providers.slice(0, 3).join(", ")}, dll.` : prod.category}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3 catatan terbaru */}
+      <section className="space-y-2.5 pt-1">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-sm font-bold text-[#14253B] dark:text-white">Catatan terbaru</h2>
+          <Link
+            href="/kasir/riwayat"
+            className="cursor-pointer text-xs font-semibold text-[#00529C] hover:underline dark:text-[#60B2FF]"
+          >
+            Lihat semua
+          </Link>
+        </div>
+
+        {transactions.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#00529C]/10 bg-white p-6 text-center dark:border-white/10 dark:bg-[#111C2E]">
+            <LinkasIllustration name="belum-ada-transaksi" alt="Belum ada transaksi" size="md" />
+            <div>
+              <p className="font-display text-sm font-bold text-[#14253B] dark:text-white">Belum ada transaksi</p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Ketuk tombol + di tengah bawah untuk langsung mencatat.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-200/70 rounded-2xl border border-white/90 bg-white/85 px-2 shadow-[0_8px_22px_-12px_rgba(0,82,156,0.14)] backdrop-blur-md dark:divide-white/8 dark:border-white/10 dark:bg-[#0F1C31]/80">
+            {transactions.slice(0, 3).map((tx) => (
+              <li key={tx.id}>
+                <button
+                  type="button"
+                  onClick={() => openReceipt(tx)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-3.5 text-left transition-colors hover:bg-[#EBF4FC]/60 dark:hover:bg-white/[0.05]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#14253B] dark:text-white">
+                      {formatTxTitle(tx.productName, tx.provider)}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="font-mono">{tx.txNumber}</span> · {PAYMENT_METHOD_LABEL[tx.paymentMethod]} ·{" "}
+                      {timeLabelWib(tx.createdAt)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-mono text-sm font-bold text-[#14253B] tabular-nums dark:text-white">
+                      {formatRp(tx.totalAmount)}
+                    </p>
+                    <p className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
+                      Pokok {formatRp(tx.principalAmount)} ·{" "}
+                      <span className="font-semibold text-[#15803D] dark:text-emerald-400">+{formatRp(tx.netProfit)}</span>
+                    </p>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
-    </div>
+    </>
   );
 }

@@ -12,7 +12,9 @@ use crate::domain::cashflow::{
 };
 use crate::domain::lifecycle::{TxStatus, UserRole};
 use crate::domain::money::compute_transaction_amounts;
-use crate::domain::tariff::{CalcMode, ProfitRule, resolve_profit};
+use crate::domain::tariff::{
+    CalcMode, ProfitRule, effective_cost_amount, is_interbank_provider, resolve_profit,
+};
 use crate::domain::time::{business_date_wib, validate_date_range};
 use crate::error::{ApiSuccess, AppError};
 use crate::reliability::rate_limit::WRITE_POLICY;
@@ -33,6 +35,8 @@ pub struct CreateTransactionRequest {
     pub cost_amount: Option<i64>,
     pub reference_no: Option<String>,
     pub note: Option<String>,
+    /// Bank / e-wallet / biller / operator pilihan kasir (`BCA`, `DANA`, `PLN`).
+    pub provider: Option<String>,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -58,6 +62,7 @@ pub struct TransactionDto {
     pub total_amount: i64,
     pub net_profit: i64,
     pub is_profit_overridden: bool,
+    pub provider: Option<String>,
     pub reference_no: Option<String>,
     pub note: Option<String>,
     pub status: String,
@@ -123,6 +128,8 @@ pub struct LastTxTemplateDto {
     pub product_name: String,
     pub channel: String,
     pub payment_method: String,
+    pub provider: Option<String>,
+    pub principal_amount: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -142,6 +149,8 @@ struct ProductLookupRow {
     id: Uuid,
     code: String,
     default_cost_amount: i64,
+    provider_group: String,
+    interbank_extra_cost: i64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -157,6 +166,9 @@ struct RuleLookupRow {
     min_profit: i64,
     max_profit: Option<i64>,
     rounding_unit: i32,
+    tier_step: i64,
+    tier_fee: i64,
+    interbank_profit_add: i64,
     is_active: bool,
 }
 
@@ -200,11 +212,7 @@ struct OpenReceivableAggRow {
 }
 
 fn parse_calc_mode(raw: &str) -> CalcMode {
-    match raw {
-        "PERCENTAGE" => CalcMode::Percentage,
-        "SELL_MINUS_COST" => CalcMode::SellMinusCost,
-        _ => CalcMode::FlatTier,
-    }
+    CalcMode::from_db_str(raw)
 }
 
 fn parse_tx_status(raw: &str) -> TxStatus {
@@ -257,6 +265,7 @@ const TX_SELECT_SQL: &str = "
            t.total_amount,
            t.net_profit,
            t.is_profit_overridden,
+           t.provider,
            t.reference_no,
            t.note,
            t.status,
@@ -368,7 +377,8 @@ pub async fn create_transaction_handler(
 
     // Ambil produk aktif
     let product = sqlx::query_as::<_, ProductLookupRow>(
-        "SELECT id, code, default_cost_amount FROM products WHERE id = $1 AND is_active = TRUE",
+        "SELECT id, code, default_cost_amount, provider_group, interbank_extra_cost
+         FROM products WHERE id = $1 AND is_active = TRUE",
     )
     .bind(payload.product_id)
     .fetch_optional(pool)
@@ -380,7 +390,8 @@ pub async fn create_transaction_handler(
     // Resolve tarif 3 mode otomatis (BR-01: outlet-specific > global)
     let rule_rows = sqlx::query_as::<_, RuleLookupRow>(
         "SELECT id, outlet_id, product_id, calc_mode, min_amount, max_amount,
-                profit_amount, rate_bps, min_profit, max_profit, rounding_unit, is_active
+                profit_amount, rate_bps, min_profit, max_profit, rounding_unit,
+                tier_step, tier_fee, interbank_profit_add, is_active
          FROM profit_rules
          WHERE product_id = $1
            AND is_active = TRUE
@@ -405,19 +416,48 @@ pub async fn create_transaction_handler(
             min_profit: r.min_profit,
             max_profit: r.max_profit,
             rounding_unit: r.rounding_unit,
+            tier_step: r.tier_step,
+            tier_fee: r.tier_fee,
+            interbank_profit_add: r.interbank_profit_add,
             is_active: r.is_active,
         })
         .collect();
 
-    let default_profit = resolve_profit(&rules, outlet_id, product.id, payload.principal_amount)
-        .map(|(p, _)| p)
-        .unwrap_or(0);
+    // Provider (bank/e-wallet) menentukan tarif antar bank pada mode TIER_STEP.
+    let provider = payload
+        .provider
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    if let Some(ref p) = provider
+        && p.chars().count() > 40
+    {
+        return Err(AppError::validation(
+            "Nama bank / e-wallet maksimal 40 karakter.",
+            None,
+        ));
+    }
+    let is_interbank = is_interbank_provider(&product.provider_group, provider.as_deref());
+
+    let default_profit = resolve_profit(
+        &rules,
+        outlet_id,
+        product.id,
+        payload.principal_amount,
+        is_interbank,
+    )
+    .map(|(p, _)| p)
+    .unwrap_or(0);
 
     let (chosen_profit, is_overridden) = match payload.profit_amount {
         Some(custom) => (custom, custom != default_profit),
         None => (default_profit, false),
     };
-    let cost_amount = payload.cost_amount.unwrap_or(product.default_cost_amount);
+    let default_cost = effective_cost_amount(
+        product.default_cost_amount,
+        product.interbank_extra_cost,
+        is_interbank,
+    );
+    let cost_amount = payload.cost_amount.unwrap_or(default_cost);
 
     // Validasi integer murni BR-02, BR-03, BR-04
     let amounts =
@@ -432,12 +472,12 @@ pub async fn create_transaction_handler(
             tx_number, idempotency_key, outlet_id, user_id, product_id,
             channel, payment_method, principal_amount, profit_amount, cost_amount,
             total_amount, net_profit, is_profit_overridden, reference_no, note,
-            status, business_date
+            status, business_date, provider
          ) VALUES (
             $1, $2, $3, $4, $5,
             $6, $7, $8, $9, $10,
             $11, $12, $13, $14, $15,
-            'POSTED', $16
+            'POSTED', $16, $17
          ) RETURNING id",
     )
     .bind(&tx_number)
@@ -456,6 +496,7 @@ pub async fn create_transaction_handler(
     .bind(&reference_no)
     .bind(&note)
     .bind(business_date)
+    .bind(&provider)
     .fetch_one(&mut *tx)
     .await;
 
@@ -735,7 +776,8 @@ pub async fn kasir_today_summary_handler(
     .await?;
 
     let last_template = sqlx::query_as::<_, LastTxTemplateDto>(
-        "SELECT t.product_id, p.name AS product_name, t.channel, t.payment_method
+        "SELECT t.product_id, p.name AS product_name, t.channel, t.payment_method,
+                t.provider, t.principal_amount
          FROM transactions t
          INNER JOIN products p ON p.id = t.product_id
          WHERE t.outlet_id = $1 AND t.business_date = $2 AND t.status = 'POSTED'
