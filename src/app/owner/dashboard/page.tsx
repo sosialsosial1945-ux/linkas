@@ -324,13 +324,13 @@ export default function OwnerDashboardPage() {
                     <button
                       type="button"
                       onClick={() => openReceipt(tx)}
-                      className="group -mx-2 flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-[#EBF4FC]/60 dark:hover:bg-white/[0.05]"
+                      className="group -mx-2 flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-3 text-left transition-colors hover:bg-[#EBF4FC]/60 dark:hover:bg-white/[0.05]"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
                         <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EBF4FC] font-mono text-xs font-bold text-[#00529C] dark:bg-[#00529C]/25 dark:text-[#60B2FF]">
                           {providerInitials(tx.provider ?? tx.productName)}
                         </span>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-bold text-slate-900 transition-colors group-hover:text-[#00529C] dark:text-white dark:group-hover:text-[#60B2FF]">
                             {formatTxTitle(tx.productName, tx.provider)}
                           </p>
@@ -342,12 +342,12 @@ export default function OwnerDashboardPage() {
                       <div className="flex shrink-0 items-center gap-2.5">
                         <div className="text-right">
                           <p className="font-mono text-xs font-bold text-slate-900 tabular-nums dark:text-white">{formatRp(tx.totalAmount)}</p>
-                          <p className="font-mono text-[10px] text-slate-500 tabular-nums dark:text-slate-400">
-                            Pokok {formatRp(tx.principalAmount)} · <span className="font-semibold text-[#15803D] dark:text-emerald-400">+{formatRp(tx.netProfit)}</span>
+                          <p className="font-mono text-[10px] whitespace-nowrap text-slate-500 tabular-nums dark:text-slate-400">
+                            <span className="hidden sm:inline">Pokok {formatRp(tx.principalAmount)} · </span><span className="font-semibold text-[#15803D] dark:text-emerald-400">+{formatRp(tx.netProfit)}</span>
                           </p>
                         </div>
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`hidden rounded-md px-2 py-0.5 text-[10px] font-semibold sm:inline-block ${
                             status === "Aktif"
                               ? "bg-[#EBF4FC] text-[#00529C] dark:bg-[#00529C]/25 dark:text-[#60B2FF]"
                               : status === "Menunggu"
