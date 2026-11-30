@@ -181,7 +181,7 @@ fn build_deterministic_bullets(
 
     if let Some(top) = top_products.first() {
         bullets.push(format!(
-            "Penyumbang keuntungan terbesar 30 hari terakhir adalah {} di {} sebesar {} ({}% dari total keuntungan).",
+            "Keuntungan terbesar 30 hari terakhir dari {} di {}, sebesar {} ({}% dari total keuntungan).",
             top.product_name,
             top.outlet_name,
             format_rupiah(top.gross_profit),
@@ -220,8 +220,9 @@ async fn try_gemini_narration(
          ATURAN WAJIB: \
          1) Jangan pernah mengarang atau mengubah angka dari data JSON. \
          2) Format uang wajib 'Rp' tanpa spasi (contoh: Rp500.000). \
-         3) Gunakan sapaan 'Anda', bahasa formal ramah, tanpa emoji, tanpa tanda seru. \
-         4) Balas HANYA JSON valid berbentuk {{\"bullets\": [\"...\", \"...\"]}}. \
+         3) Gunakan sapaan 'Anda', bahasa sehari-hari yang mudah dipahami pemilik usaha, kalimat pendek, tanpa istilah teknis, tanpa emoji, tanpa tanda seru. \
+         4) Jangan memakai kata 'penyumbang' atau 'kontribusi'; tulis langsung, misalnya 'Keuntungan terbesar dari ...'. \
+         5) Balas HANYA JSON valid berbentuk {{\"bullets\": [\"...\", \"...\"]}}. \
          Data statistik terverifikasi:\n{payload}"
     );
 
@@ -310,8 +311,9 @@ pub async fn ai_insights_handler(
     let window_start = today - ChronoDuration::days(30);
     let scope_key = q
         .outlet_id
-        .map(|id| format!("OUTLET:{id}"))
-        .unwrap_or_else(|| "ALL".to_string());
+        // Prefiks versi: naikkan saat kalimat narasi berubah agar cache lama tidak dipakai.
+        .map(|id| format!("v2:OUTLET:{id}"))
+        .unwrap_or_else(|| "v2:ALL".to_string());
 
     // 1. Cek cache DB 30 menit (kecuali Owner klik refresh)
     if !q.refresh.unwrap_or(false)

@@ -325,16 +325,16 @@ export default function OwnerDashboardPage() {
       </section>
       <div ref={heroSentinelRef} aria-hidden="true" className="my-0! h-0" />
 
-      {/* Insight AI: narasi dari /ai/insights (angka tetap dari SQL, BR-14) */}
+      {/* Catatan penting (narasi /ai/insights; angka tetap dari SQL, BR-14) */}
       {insightPoints.length > 0 && (
         <section className="rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#F28C28]" />
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Insight AI</h2>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Catatan Penting untuk Anda</h2>
             </div>
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {insights?.source === "AI_ENHANCED" ? "Dibantu AI" : "Analisis otomatis"}
+              Dari data transaksi Anda
             </span>
           </div>
           <ul className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
