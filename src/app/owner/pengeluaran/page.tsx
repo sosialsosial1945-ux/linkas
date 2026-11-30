@@ -264,7 +264,38 @@ export default function OwnerPengeluaranPage() {
               </button>
             </div>
 
-            <div className="-mx-5 overflow-x-auto px-5">
+            {/* HP: kartu pengeluaran */}
+            <ul className="-mx-5 divide-y divide-slate-100 md:hidden dark:divide-slate-800/80">
+              {filteredExpenses.length === 0 ? (
+                <li className="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Tidak ada catatan pengeluaran untuk filter ini.</li>
+              ) : (
+                filteredExpenses.map((ex) => (
+                  <li key={ex.id} className={`space-y-1 px-5 py-3 ${ex.status === "VOIDED" ? "opacity-60" : ""}`}>
+                    <div className="flex items-center gap-3">
+                      <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900 dark:text-white">
+                        {expenseCategoryLabel(ex.category)} · {ex.note}
+                      </p>
+                      <p className="shrink-0 font-mono text-[15px] font-bold whitespace-nowrap text-rose-600 tabular-nums dark:text-rose-400">-{formatRp(ex.amount)}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <p className="min-w-0 flex-1 truncate text-sm text-slate-500 dark:text-slate-400">
+                        {ex.outletName ?? "Pusat (Umum)"} · {formatBusinessDate(ex.businessDate)} · {ex.createdByName}
+                      </p>
+                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${ex.status === "ACTIVE" ? "bg-emerald-50 text-[#15803D] dark:bg-emerald-950/50 dark:text-emerald-400" : "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400"}`}>
+                        {ex.status === "ACTIVE" ? "Aktif" : "Dibatalkan"}
+                      </span>
+                    </div>
+                    {ex.voidReason && <p className="text-xs text-rose-600 dark:text-rose-400">Alasan batal: {ex.voidReason}</p>}
+                    {ex.status === "ACTIVE" && (
+                      <button type="button" onClick={() => { setCancelExpTarget(ex); setCancelExpReason("Salah input nominal / duplikat"); }} className="-ml-1 inline-flex h-11 cursor-pointer items-center px-1 text-sm font-semibold text-rose-600 dark:text-rose-400">
+                        Batalkan
+                      </button>
+                    )}
+                  </li>
+                ))
+              )}
+            </ul>
+            <div className="-mx-5 overflow-x-auto px-5 max-md:hidden">
               <table className="w-full min-w-[680px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
@@ -414,11 +445,11 @@ export default function OwnerPengeluaranPage() {
       )}
 
       {expModalOpen && (
-        <div role="dialog" aria-modal="true" onClick={() => setExpModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <form onSubmit={handleCreateExpense} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+        <div role="dialog" aria-modal="true" onClick={() => setExpModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs max-md:items-end max-md:p-0">
+          <form onSubmit={handleCreateExpense} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl max-md:max-h-[90dvh] max-md:max-w-none max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(24px+env(safe-area-inset-bottom))] border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tambah Pengeluaran</h2>
-              <button type="button" onClick={() => setExpModalOpen(false)} aria-label="Tutup modal pengeluaran" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setExpModalOpen(false)} aria-label="Tutup modal pengeluaran" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl max-md:h-11 max-md:w-11 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-4 w-4" /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {(["Gerai", "Pusat"] as const).map((sc) => (
@@ -453,14 +484,14 @@ export default function OwnerPengeluaranPage() {
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Keterangan</label>
               <input type="text" value={expNote} maxLength={200} onChange={(e) => setExpNote(e.target.value)} placeholder="Mis. Beli kertas thermal atau dropping kas" className={inputClass} />
             </div>
-            <button type="submit" disabled={busy} className="h-11 w-full cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Pengeluaran"}</button>
+            <button type="submit" disabled={busy} className="h-11 w-full max-md:sticky max-md:bottom-0 max-md:z-10 cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Pengeluaran"}</button>
           </form>
         </div>
       )}
 
       {cancelExpTarget && (
-        <div role="dialog" aria-modal="true" onClick={() => setCancelExpTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+        <div role="dialog" aria-modal="true" onClick={() => setCancelExpTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs max-md:items-end max-md:p-0">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl max-md:max-h-[90dvh] max-md:max-w-none max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(24px+env(safe-area-inset-bottom))] border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Batalkan pengeluaran ini?</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {expenseCategoryLabel(cancelExpTarget.category)} ({formatRp(cancelExpTarget.amount)}) akan ditandai dibatalkan dan tidak mengurangi keuntungan bersih.
@@ -469,7 +500,7 @@ export default function OwnerPengeluaranPage() {
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Alasan pembatalan</label>
               <input type="text" value={cancelExpReason} maxLength={300} onChange={(e) => setCancelExpReason(e.target.value)} className={inputClass} />
             </div>
-            <div className="flex gap-2.5">
+            <div className="flex gap-2.5 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:bg-white max-md:pt-3 dark:max-md:bg-[#111827]">
               <button type="button" onClick={() => setCancelExpTarget(null)} className="h-10 flex-1 cursor-pointer rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button>
               <button type="button" disabled={busy} onClick={handleCancelExpense} className="h-10 flex-1 cursor-pointer rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60">Konfirmasi Batal</button>
             </div>
@@ -478,11 +509,11 @@ export default function OwnerPengeluaranPage() {
       )}
 
       {recModalOpen && (
-        <div role="dialog" aria-modal="true" onClick={() => setRecModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <form onSubmit={handleCreateReceivable} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+        <div role="dialog" aria-modal="true" onClick={() => setRecModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs max-md:items-end max-md:p-0">
+          <form onSubmit={handleCreateReceivable} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl max-md:max-h-[90dvh] max-md:max-w-none max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(24px+env(safe-area-inset-bottom))] border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Catat Piutang Baru</h2>
-              <button type="button" onClick={() => setRecModalOpen(false)} aria-label="Tutup modal piutang" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setRecModalOpen(false)} aria-label="Tutup modal piutang" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl max-md:h-11 max-md:w-11 text-slate-500"><X className="h-4 w-4" /></button>
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Gerai Terkait</label>
@@ -502,14 +533,14 @@ export default function OwnerPengeluaranPage() {
             <input type="text" value={recParty} maxLength={100} onChange={(e) => setRecParty(e.target.value)} placeholder="Nama pelanggan / pihak terkait" className={inputClass} />
             <input type="text" inputMode="numeric" value={recAmount} onChange={(e) => setRecAmount(e.target.value.replace(/\D/g, ""))} placeholder="Nominal belum kembali (Rp)" className={`${inputClass} font-mono tabular-nums`} />
             <input type="text" value={recNote} maxLength={300} onChange={(e) => setRecNote(e.target.value)} placeholder="Catatan kronologi singkat (min. 5 karakter)" className={inputClass} />
-            <button type="submit" disabled={busy} className="h-11 w-full cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Piutang"}</button>
+            <button type="submit" disabled={busy} className="h-11 w-full max-md:sticky max-md:bottom-0 max-md:z-10 cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Piutang"}</button>
           </form>
         </div>
       )}
 
       {payTarget && (
-        <div role="dialog" aria-modal="true" onClick={() => setPayTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+        <div role="dialog" aria-modal="true" onClick={() => setPayTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs max-md:items-end max-md:p-0">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl max-md:max-h-[90dvh] max-md:max-w-none max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(24px+env(safe-area-inset-bottom))] border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Catat Pelunasan Piutang</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {payTarget.partyName} · Sisa <strong className="font-mono text-slate-900 dark:text-white">{formatRp(Math.max(0, payTarget.remainingAmount))}</strong>
@@ -526,7 +557,7 @@ export default function OwnerPengeluaranPage() {
                 <option value="QRIS">QRIS</option>
               </select>
             </div>
-            <div className="flex gap-2.5">
+            <div className="flex gap-2.5 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:bg-white max-md:pt-3 dark:max-md:bg-[#111827]">
               <button type="button" onClick={() => setPayTarget(null)} className="h-10 flex-1 cursor-pointer rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button>
               <button type="button" disabled={busy} onClick={handlePay} className="h-10 flex-1 cursor-pointer rounded-xl bg-[#15803D] text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">Simpan Pelunasan</button>
             </div>
@@ -535,8 +566,8 @@ export default function OwnerPengeluaranPage() {
       )}
 
       {writeOffTarget && (
-        <div role="dialog" aria-modal="true" onClick={() => setWriteOffTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+        <div role="dialog" aria-modal="true" onClick={() => setWriteOffTarget(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs max-md:items-end max-md:p-0">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] space-y-4 rounded-2xl max-md:max-h-[90dvh] max-md:max-w-none max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(24px+env(safe-area-inset-bottom))] border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Jadikan kerugian?</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Sisa {formatRp(Math.max(0, writeOffTarget.remainingAmount))} dari {writeOffTarget.partyName} akan dicatat sebagai kerugian (pengeluaran) agar keuntungan bersih tetap akurat. Tindakan ini permanen.
@@ -545,7 +576,7 @@ export default function OwnerPengeluaranPage() {
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Alasan</label>
               <input type="text" value={writeOffReason} maxLength={300} onChange={(e) => setWriteOffReason(e.target.value)} className={inputClass} />
             </div>
-            <div className="flex gap-2.5">
+            <div className="flex gap-2.5 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:bg-white max-md:pt-3 dark:max-md:bg-[#111827]">
               <button type="button" onClick={() => setWriteOffTarget(null)} className="h-10 flex-1 cursor-pointer rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">Batal</button>
               <button type="button" disabled={busy} onClick={handleWriteOff} className="h-10 flex-1 cursor-pointer rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60">Jadikan Kerugian</button>
             </div>

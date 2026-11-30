@@ -12,11 +12,12 @@ export interface ProfitTrendPoint {
 }
 
 /** Grafik area + garis SVG interaktif (gaya SaaS, warna BRI #00529C) — port 1:1 prototype RapiUI. */
-export function LinkasProfitTrendChart({ data }: { data: readonly ProfitTrendPoint[] }) {
+export function LinkasProfitTrendChart({ data, compact = false }: { data: readonly ProfitTrendPoint[]; compact?: boolean }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const width = 560;
-  const height = 210;
+  // `compact` (HP): kanvas lebih sempit agar tinggi tampil ~200px, maks. 6 label sumbu.
+  const width = compact ? 360 : 560;
+  const height = compact ? 200 : 210;
   const padLeft = 18;
   const padRight = 18;
   const padTop = 24;
@@ -183,7 +184,7 @@ export function LinkasProfitTrendChart({ data }: { data: readonly ProfitTrendPoi
                     isActive ? "fill-[#00529C] font-bold dark:fill-[#60B2FF]" : "fill-slate-400 dark:fill-slate-500"
                   }`}
                 >
-                  {pt.label}
+                  {!compact || isActive || i % Math.max(1, Math.ceil(count / 6)) === 0 || i === count - 1 ? pt.label : ""}
                 </text>
               </g>
             );
@@ -191,8 +192,8 @@ export function LinkasProfitTrendChart({ data }: { data: readonly ProfitTrendPoi
         </svg>
       </div>
 
-      <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500 dark:text-slate-400">
-        <span>Arahkan kursor pada titik grafik untuk rincian</span>
+      <div className={compact ? "flex flex-col items-start gap-1.5 pt-1 text-xs text-slate-500 dark:text-slate-400" : "flex items-center justify-between pt-1 text-[11px] text-slate-500 dark:text-slate-400"}>
+        <span>{compact ? "Ketuk titik grafik untuk rincian" : "Arahkan kursor pada titik grafik untuk rincian"}</span>
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-2.5 rounded-full bg-[#00529C] dark:bg-[#3898F0]" />

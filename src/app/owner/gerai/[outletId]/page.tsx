@@ -403,7 +403,7 @@ export default function OwnerGeraiDetailPage() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Transaksi terakhir</h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Klik untuk membuka struk digital</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400"><span className="md:hidden">Ketuk untuk membuka struk digital</span><span className="max-md:hidden">Klik untuk membuka struk digital</span></p>
             </div>
             <Link href={`/owner/transaksi?outletId=${outlet.id}`} className="text-xs font-semibold text-[#00529C] hover:underline dark:text-[#60B2FF]">
               Lihat semua →

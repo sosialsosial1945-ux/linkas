@@ -48,7 +48,11 @@ export function usePastTop(topOffset = 0): [(el: Element | null) => void, boolea
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return;
-        const next = !entry.isIntersecting;
+        // Elemen yang tidak dirender (display:none, mis. tampilan desktop saat di HP)
+        // melaporkan kotak nol; jangan anggap "sudah lewat".
+        const r = entry.boundingClientRect;
+        const rendered = r.width > 0 || r.height > 0 || r.top !== 0 || r.left !== 0;
+        const next = rendered && !entry.isIntersecting;
         setPast((prev) => (prev === next ? prev : next));
       },
       { rootMargin: `-${topOffset}px 0px 1000000px 0px`, threshold: 0 }

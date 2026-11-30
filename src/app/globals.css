@@ -611,6 +611,15 @@ dialog.lk-dialog::backdrop {
   }
 }
 
+/* Owner di HP (< 768px): input minimal 16px agar iOS tidak auto-zoom */
+@media (max-width: 767px) {
+  .linkas-owner-bg input:not([type="checkbox"]):not([type="radio"]),
+  .linkas-owner-bg select,
+  .linkas-owner-bg textarea {
+    font-size: 16px;
+  }
+}
+
 /* Scrollbar tipis gaya prototype */
 ::-webkit-scrollbar {
   width: 6px;

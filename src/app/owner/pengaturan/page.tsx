@@ -310,7 +310,26 @@ export default function OwnerPengaturanPage() {
                 <span>Tambah Tarif</span>
               </button>
             </div>
-            <div className="-mx-5 overflow-x-auto px-5">
+            {/* HP: kartu aturan tarif */}
+            <ul className="-mx-5 divide-y divide-slate-100 md:hidden dark:divide-slate-800/80">
+              {sortedRules.length === 0 && <li className="px-5 py-8 text-center text-sm text-slate-500 dark:text-slate-400">Belum ada aturan tarif.</li>}
+              {sortedRules.map((rule) => (
+                <li key={rule.id} className={`space-y-1 px-5 py-3 ${!rule.isActive ? "opacity-55" : ""}`}>
+                  <div className="flex items-center gap-3">
+                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900 dark:text-white">{productName(rule.productId)}</p>
+                    <p className="shrink-0 text-sm font-semibold whitespace-nowrap text-slate-900 tabular-nums dark:text-white">{ruleSchemeLabel(rule)}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <p className="min-w-0 flex-1 truncate font-mono text-sm text-slate-500 tabular-nums dark:text-slate-400">{formatRp(rule.minAmount)} – {formatRp(rule.maxAmount)}</p>
+                    <button type="button" disabled={busy} onClick={() => toggleRule(rule)} className={`inline-flex h-11 shrink-0 cursor-pointer items-center rounded-lg border px-3 text-sm font-semibold disabled:opacity-60 ${rule.isActive ? "border-emerald-200 bg-emerald-50 text-[#15803D] dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-400" : "border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"}`}>
+                      {rule.isActive ? "Aktif" : "Nonaktif"}
+                    </button>
+                  </div>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">{scopeLabel(rule)}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="-mx-5 overflow-x-auto px-5 max-md:hidden">
               <table className="w-full min-w-[600px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
@@ -381,7 +400,29 @@ export default function OwnerPengaturanPage() {
       {subTab === "pegawai" && (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 xl:col-span-8 dark:border-slate-800 dark:bg-[#111827]">
-            <div className="-mx-5 overflow-x-auto px-5">
+            {/* HP: kartu akun pegawai */}
+            <ul className="-mx-5 divide-y divide-slate-100 md:hidden dark:divide-slate-800/80">
+              {users.map((st) => (
+                <li key={st.id} className={`space-y-1 px-5 py-3 ${!st.isActive ? "opacity-55" : ""}`}>
+                  <div className="flex items-center gap-3">
+                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900 dark:text-white">{st.name}</p>
+                    <p className="shrink-0 font-mono text-sm whitespace-nowrap text-slate-500 dark:text-slate-400">{st.userCode}</p>
+                  </div>
+                  <p className="truncate text-sm text-slate-500 dark:text-slate-400">
+                    {st.outletName ?? "Semua Gerai"} · {formatLastLogin(st.lastLoginAt)}
+                  </p>
+                  {st.role === "STAFF" ? (
+                    <div className="flex gap-2 pt-1">
+                      <button type="button" disabled={busy} onClick={() => resetStaffPin(st)} className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 text-sm font-semibold text-[#00529C] disabled:opacity-60 dark:border-slate-700 dark:text-[#60B2FF]"><KeyRound className="h-4 w-4" /><span>Reset PIN</span></button>
+                      <button type="button" role="switch" aria-checked={st.isActive} disabled={busy} onClick={() => toggleStaffActive(st)} className={`inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border text-sm font-semibold disabled:opacity-60 ${st.isActive ? "border-rose-200 bg-rose-50/70 text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-300" : "border-emerald-200 bg-emerald-50/70 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/30 dark:text-emerald-300"}`}>{st.isActive ? "Nonaktifkan" : "Aktifkan"}</button>
+                    </div>
+                  ) : (
+                    <span className="inline-block text-sm font-semibold text-[#15803D] dark:text-emerald-400">Owner · Akun Utama</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="-mx-5 overflow-x-auto px-5 max-md:hidden">
               <table className="w-full min-w-[620px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
@@ -429,11 +470,11 @@ export default function OwnerPengaturanPage() {
       )}
 
       {ruleModalOpen && (
-        <div role="dialog" aria-modal="true" onClick={() => setRuleModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <form onSubmit={handleCreateRule} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
+        <div role="dialog" aria-modal="true" onClick={() => setRuleModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs max-md:items-end max-md:p-0">
+          <form onSubmit={handleCreateRule} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl max-md:max-h-[90dvh] max-md:max-w-none max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(24px+env(safe-area-inset-bottom))] border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-[#111827]">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tambah Aturan Tarif</h2>
-              <button type="button" onClick={() => setRuleModalOpen(false)} aria-label="Tutup modal tarif" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-500"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setRuleModalOpen(false)} aria-label="Tutup modal tarif" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl max-md:h-11 max-md:w-11 text-slate-500"><X className="h-4 w-4" /></button>
             </div>
             <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Produk</label><select value={ruleProdId} onChange={(e) => setRuleProdId(e.target.value)} className={inputClass}>{activeProducts.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}</select></div>
             <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Cakupan Gerai</label><select value={ruleScope} onChange={(e) => setRuleScope(e.target.value)} className={inputClass}><option value="GLOBAL">Global (Semua Gerai)</option>{outlets.map((o) => (<option key={o.id} value={o.id}>Override · {o.name}</option>))}</select></div>
@@ -442,7 +483,7 @@ export default function OwnerPengaturanPage() {
               <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Maks. Nominal</label><input type="text" inputMode="numeric" value={ruleMax} onChange={(e) => setRuleMax(e.target.value.replace(/\D/g, ""))} className={`${inputClass} font-mono`} /></div>
             </div>
             <div><label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Tarif Dibayar Pelanggan (Rp)</label><input type="text" inputMode="numeric" value={ruleTarif} onChange={(e) => setRuleTarif(e.target.value.replace(/\D/g, ""))} className={`${inputClass} font-mono`} /><p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">Rentang untuk produk & cakupan yang sama tidak boleh tumpang tindih.</p></div>
-            <button type="submit" disabled={busy} className="h-11 w-full cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Aturan Tarif"}</button>
+            <button type="submit" disabled={busy} className="h-11 w-full max-md:sticky max-md:bottom-0 max-md:z-10 cursor-pointer rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">{busy ? "Menyimpan…" : "Simpan Aturan Tarif"}</button>
           </form>
         </div>
       )}

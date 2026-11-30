@@ -286,7 +286,46 @@ export default function OwnerGeraiPenjagaPage() {
             </div>
           </div>
 
-          <div className="-mx-5 overflow-x-auto px-5">
+          {/* HP: kartu penjaga */}
+          <ul className="-mx-5 divide-y divide-slate-100 md:hidden dark:divide-slate-800/80">
+            {filteredGuards.length === 0 ? (
+              <li className="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Tidak ada penjaga yang cocok dengan filter saat ini.</li>
+            ) : (
+              filteredGuards.map((st) => (
+                <li key={st.id} className="space-y-1 px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <p className={`min-w-0 flex-1 truncate text-[15px] font-semibold ${st.isActive ? "text-slate-900 dark:text-white" : "text-slate-500 line-through dark:text-slate-400"}`}>{st.name}</p>
+                    <p className="shrink-0 font-mono text-sm whitespace-nowrap text-slate-500 dark:text-slate-400">{st.userCode}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <p className="min-w-0 flex-1 truncate text-sm text-slate-500 dark:text-slate-400">
+                      {st.outletName ?? "—"} · {formatLastLogin(st.lastLoginAt)}
+                    </p>
+                    <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${st.isActive ? "bg-emerald-50 text-[#15803D] dark:bg-emerald-950/50 dark:text-emerald-400" : "bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400"}`}>
+                      {st.isActive ? "Aktif" : "Nonaktif"}
+                    </span>
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button type="button" disabled={busy} onClick={() => resetStaffPin(st)} className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 text-sm font-semibold text-[#00529C] disabled:opacity-60 dark:border-slate-700 dark:text-[#60B2FF]">
+                      <KeyRound className="h-4 w-4" />
+                      <span>Reset PIN</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={st.isActive}
+                      disabled={busy}
+                      onClick={() => toggleStaffActive(st)}
+                      className={`inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border text-sm font-semibold disabled:opacity-60 ${st.isActive ? "border-rose-200 bg-rose-50/60 text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-300" : "border-emerald-200 bg-emerald-50/70 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/30 dark:text-emerald-300"}`}
+                    >
+                      {st.isActive ? "Nonaktifkan" : "Aktifkan"}
+                    </button>
+                  </div>
+                </li>
+              ))
+            )}
+          </ul>
+          <div className="-mx-5 overflow-x-auto px-5 max-md:hidden">
             <table className="w-full min-w-[680px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:border-slate-800">
@@ -479,8 +518,8 @@ export default function OwnerGeraiPenjagaPage() {
       )}
 
       {outletModalOpen && (
-        <div role="dialog" aria-modal="true" onClick={() => setOutletModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <form onSubmit={handleCreateOutlet} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#111827]">
+        <div role="dialog" aria-modal="true" onClick={() => setOutletModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs max-md:items-end max-md:p-0">
+          <form onSubmit={handleCreateOutlet} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl max-md:max-h-[90dvh] max-md:max-w-none max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(24px+env(safe-area-inset-bottom))] border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#111827]">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tambah Gerai Baru</h2>
@@ -488,7 +527,7 @@ export default function OwnerGeraiPenjagaPage() {
                   Kode gerai otomatis: <span className="font-mono font-bold text-[#00529C] dark:text-[#60B2FF]">{nextOutletCode}</span>
                 </p>
               </div>
-              <button type="button" onClick={() => setOutletModalOpen(false)} aria-label="Tutup modal gerai" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <button type="button" onClick={() => setOutletModalOpen(false)} aria-label="Tutup modal gerai" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl max-md:h-11 max-md:w-11 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -500,7 +539,7 @@ export default function OwnerGeraiPenjagaPage() {
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-300">Alamat Lokasi</label>
               <input type="text" value={outletAddress} onChange={(e) => setOutletAddress(e.target.value)} placeholder="Mis. Jl. Raya Pasar Induk Blok A-12" className={inputClass} />
             </div>
-            <button type="submit" disabled={busy} className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">
+            <button type="submit" disabled={busy} className="inline-flex h-11 w-full max-md:sticky max-md:bottom-0 max-md:z-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">
               <Plus className="h-4 w-4" />
               <span>{busy ? "Menyimpan…" : "Simpan Gerai Baru"}</span>
             </button>
@@ -509,14 +548,14 @@ export default function OwnerGeraiPenjagaPage() {
       )}
 
       {staffModalOpen && (
-        <div role="dialog" aria-modal="true" onClick={() => setStaffModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-          <form onSubmit={handleCreateStaff} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#111827]">
+        <div role="dialog" aria-modal="true" onClick={() => setStaffModalOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs max-md:items-end max-md:p-0">
+          <form onSubmit={handleCreateStaff} onClick={(e) => e.stopPropagation()} className="w-full max-w-[440px] space-y-4 rounded-2xl max-md:max-h-[90dvh] max-md:max-w-none max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-b-none max-md:rounded-t-3xl max-md:pb-[calc(24px+env(safe-area-inset-bottom))] border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-[#111827]">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tambah Penjaga Baru</h2>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Akun langsung aktif dan dapat dipakai masuk ke portal kasir.</p>
               </div>
-              <button type="button" onClick={() => setStaffModalOpen(false)} aria-label="Tutup modal penjaga" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <button type="button" onClick={() => setStaffModalOpen(false)} aria-label="Tutup modal penjaga" className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl max-md:h-11 max-md:w-11 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -544,7 +583,7 @@ export default function OwnerGeraiPenjagaPage() {
                 <input type="text" inputMode="numeric" value={staffPassword} maxLength={6} onChange={(e) => setStaffPassword(e.target.value.replace(/\D/g, ""))} placeholder="123456" className={`${inputClass} font-mono`} />
               </div>
             </div>
-            <button type="submit" disabled={busy} className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">
+            <button type="submit" disabled={busy} className="inline-flex h-11 w-full max-md:sticky max-md:bottom-0 max-md:z-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#00529C] text-sm font-semibold text-white hover:bg-[#003E78] disabled:opacity-60 dark:bg-[#0066C0]">
               <UserPlus className="h-4 w-4" />
               <span>{busy ? "Menyimpan…" : "Buat Akun Penjaga"}</span>
             </button>

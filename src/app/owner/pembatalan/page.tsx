@@ -114,9 +114,9 @@ export default function OwnerPembatalanPage() {
                   <article key={vr.id} className="flex flex-col justify-between gap-5 rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-[#111827]">
                     <div className="space-y-4">
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-[#00529C] dark:text-[#60B2FF]">{vr.txNumber}</span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-0.5">
+                            <span className="font-mono text-xs font-bold whitespace-nowrap text-[#00529C] dark:text-[#60B2FF]">{vr.txNumber}</span>
                             <span className="text-xs text-slate-400">·</span>
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
                               <Clock className="h-3.5 w-3.5" />
@@ -201,7 +201,35 @@ export default function OwnerPembatalanPage() {
             </span>
           </div>
 
-          <div className="-mx-5 overflow-x-auto px-5">
+          {/* HP: kartu arsip */}
+          <ul className="-mx-5 divide-y divide-slate-100 md:hidden dark:divide-slate-800/80">
+            {archived.length === 0 ? (
+              <li className="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Belum ada transaksi yang masuk arsip transaksi dibatalkan.</li>
+            ) : (
+              archived.map((vr) => (
+                <li key={vr.id} className="space-y-1 px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900 dark:text-white">{formatTxTitle(vr.productName, vr.provider)}</p>
+                    <p className="shrink-0 font-mono text-[15px] font-bold whitespace-nowrap text-rose-600 tabular-nums dark:text-rose-400">{formatRp(vr.principalAmount)}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <p className="min-w-0 flex-1 truncate text-sm text-slate-500 dark:text-slate-400">
+                      {vr.outletName.split(" · ")[0]} · {formatBusinessDate(vr.businessDate)} · {timeLabelWib(vr.createdAt)}
+                    </p>
+                    <span className="shrink-0 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">Dibatalkan</span>
+                  </div>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    {vr.requestedByCode} · {vr.requestedByName}: “{vr.reason}”
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {vr.ownerNote || `Disetujui oleh Owner${vr.reviewedByName ? ` (${vr.reviewedByName})` : ""}`}
+                    {vr.reviewedAt ? ` · Diputuskan ${timeLabelWib(vr.reviewedAt)}` : ""} · <span className="font-mono">{vr.txNumber}</span>
+                  </p>
+                </li>
+              ))
+            )}
+          </ul>
+          <div className="-mx-5 overflow-x-auto px-5 max-md:hidden">
             <table className="w-full min-w-[720px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-200/80 text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:border-slate-800 dark:text-slate-400">
