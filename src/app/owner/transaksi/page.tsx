@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Building2, Download, Eye, RotateCcw, Store } from "lucide-react";
 import { apiFetch, downloadCsvExport } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
@@ -9,6 +10,7 @@ import { LetterDrop } from "@/components/linkas/TextFx";
 import { LinkasCalendarPopover } from "@/components/linkas/LinkasOwnerCharts";
 import { formatDateId, todayBusinessDate } from "@/lib/linkas/owner-range";
 import { LinkasIllustration } from "@/components/linkas/LinkasBrand";
+import { OutletLink, rowButtonProps } from "@/components/owner/OutletLink";
 import { MobileFilterBar, MobileSheet, SheetChip, SheetGroup, sheetSelectClass, shiftIsoDate } from "@/components/owner/MobileSheet";
 import type { VoidNoteMap } from "@/components/linkas/LinkasReceiptModal";
 import {
@@ -218,6 +220,14 @@ function TransaksiPageInner() {
             <LinkasCalendarPopover selectedDate={selectedDate} onSelectDate={(iso) => setSelectedDate(iso)} />
           </div>
           {selectedOutletObj && (
+            <Link
+              href={`/owner/gerai/${selectedOutletObj.id}`}
+              className="inline-flex h-9 items-center rounded-xl border border-[#00529C]/25 bg-white px-3.5 text-xs font-semibold text-[#00529C] hover:bg-[#EBF4FC] max-md:h-11 dark:border-[#60B2FF]/30 dark:bg-[#111827] dark:text-[#60B2FF]"
+            >
+              Detail gerai →
+            </Link>
+          )}
+          {selectedOutletObj && (
             <button
               type="button"
               onClick={() => setTxOutlet("ALL")}
@@ -404,14 +414,14 @@ function TransaksiPageInner() {
               const status = TX_STATUS_LABEL[tx.status];
               return (
                 <li key={tx.id}>
-                  <button type="button" onClick={() => openReceipt(tx, voidNotes)} className="w-full cursor-pointer space-y-1 px-5 py-3 text-left active:bg-[#EBF4FC]/60 dark:active:bg-white/[0.05]">
+                  <div {...rowButtonProps(() => openReceipt(tx, voidNotes))} className="w-full cursor-pointer space-y-1 px-5 py-3 text-left active:bg-[#EBF4FC]/60 dark:active:bg-white/[0.05]">
                     <div className="flex items-center gap-3">
                       <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900 dark:text-white">{formatTxTitle(tx.productName, tx.provider)}</p>
                       <p className="shrink-0 font-mono text-[15px] font-bold whitespace-nowrap text-[#00529C] tabular-nums dark:text-[#60B2FF]">{formatRp(tx.totalAmount)}</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <p className="min-w-0 flex-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                        {tx.outletName.split(" · ")[0]} · {tx.userName} · {timeLabelWib(tx.createdAt)}
+                        <OutletLink outletId={tx.outletId} name={tx.outletName.split(" · ")[0] ?? tx.outletName} /> · {tx.userName} · {timeLabelWib(tx.createdAt)}
                       </p>
                       <span
                         className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${
@@ -428,7 +438,7 @@ function TransaksiPageInner() {
                     <p className="truncate font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
                       Pokok {formatRp(tx.principalAmount)} · Admin {formatRp(tx.profitAmount)} · <span className="font-semibold text-[#15803D] dark:text-emerald-400">+{formatRp(tx.netProfit)}</span> · {PAYMENT_METHOD_LABEL[tx.paymentMethod]} · {CHANNEL_LABEL[tx.channel]} · {tx.txNumber}
                     </p>
-                  </button>
+                  </div>
                 </li>
               );
             })}
@@ -472,7 +482,7 @@ function TransaksiPageInner() {
                         <p className="mt-0.5 text-[11px] text-slate-400">{timeLabelWib(tx.createdAt)}</p>
                       </td>
                       <td className="px-3 py-3.5">
-                        <p className="font-semibold text-slate-900 dark:text-white">{tx.outletName}</p>
+                        <p><OutletLink outletId={tx.outletId} name={tx.outletName} /></p>
                         <p className="mt-0.5 text-[11px] text-slate-400">
                           {tx.userCode} · {tx.userName}
                         </p>

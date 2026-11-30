@@ -15,6 +15,13 @@
       "when": 1795946493547,
       "tag": "0001_tier_step_tariff_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796043254519,
+      "tag": "0002_bumpy_marvel_boy",
+      "breakpoints": true
     }
   ]
 }

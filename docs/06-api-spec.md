@@ -212,3 +212,18 @@ Rujukan:  US-010, SCR-07, SCR-08, SCR-09
 ### 3. Integrasi v2 *(Belum Aktif di v1)*
 - **WhatsApp Business Notification** (notifikasi approval batal & rekap harian Owner).
 - **Impor Mutasi BRI (PDF/CSV)** atau **BRIAPI Resmi** (jika sudah berbadan usaha PT/CV).
+
+## Progres & Strategi (AI) — ditambahkan 30 Nov 2026
+
+Endpoint, fakta, prompt, dan cache Owner dan Kasir **terpisah** (tidak ada satu endpoint dengan parameter role).
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /api/v1/owner/outlets/{id}/insight?period=hari\|minggu\|bulan` | OWNER ONLY (STAFF → 403) | Fakta per gerai × periode (s.d. hari bisnis lengkap terakhir), cache `owner_outlet_insights` |
+| `POST /api/v1/owner/outlets/{id}/insight/feedback` | OWNER ONLY | Body `{ period, block: PROGRES\|STRATEGI, vote: UP\|DOWN }`, disimpan di `insight_feedback` |
+| `GET /api/v1/kasir/insight[?outletId=]` | STAFF: hanya gerai sesi (outletId lain → 403); OWNER: wajib `outletId` | Fakta jumlah transaksi gerai sendiri saja (tanpa profit kecuali `SHOW_PROFIT_TO_KASIR=true`), cache `kasir_outlet_insights` |
+
+- Angka dari SQL; AI (Gemini, timeout 5 detik) hanya merangkum. Keluaran divalidasi `domain::insight_guard` (angka harus ada di fakta yang dirujuk, setiap poin wajib `factIds`, kategori strategi dari daftar izin dan didukung pola, frasa & nama terlarang). Ditolak → regenerate 1x → fallback ke fakta mentah (`source: FACTS_ONLY`).
+- Data minimum: gerai aktif ≥ 7 hari dan ≥ 20 transaksi (Owner: pada periode; Kasir: 7 hari terakhir), selain itu `status: INSUFFICIENT` tanpa memanggil AI.
+- Dibuat 1x per hari oleh job 05.45 WIB; membuka halaman memakai cache hari itu. Setiap panggilan dicatat di `insight_call_logs` (role, gerai, periode, token, durasi, hasil validasi).
+- Build debug saja: `INSIGHT_TODAY=YYYY-MM-DD` dan `INSIGHT_FAKE_AI_JSON` untuk menguji skenario & penolakan.

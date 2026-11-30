@@ -6,6 +6,7 @@ import { Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
+import { OutletLink, rowButtonProps } from "@/components/owner/OutletLink";
 import { LinkasCalendarPopover, LinkasDonutRing, LinkasProfitTrendChart } from "@/components/linkas/LinkasOwnerCharts";
 import { formatRp, formatTxTitle, timeLabelWib, TX_STATUS_LABEL } from "@/lib/linkas/format";
 import { DATE_RANGE_OPTIONS, buildTrendPoints, rangeDates, rangeTitle, formatDateId } from "@/lib/linkas/owner-range";
@@ -175,6 +176,14 @@ export default function OwnerDashboardPage() {
               </option>
             ))}
           </select>
+          {dashOutletId !== "ALL" && (
+            <Link
+              href={`/owner/gerai/${dashOutletId}`}
+              className="inline-flex h-9 items-center rounded-xl border border-[#00529C]/25 bg-white px-3 text-xs font-semibold text-[#00529C] hover:bg-[#EBF4FC] max-md:h-11 dark:border-[#60B2FF]/30 dark:bg-[#111827] dark:text-[#60B2FF]"
+            >
+              Detail gerai →
+            </Link>
+          )}
 
           <LinkasCalendarPopover
             selectedDate={selectedDate}
@@ -378,9 +387,8 @@ export default function OwnerDashboardPage() {
                 const status = TX_STATUS_LABEL[tx.status];
                 return (
                   <li key={tx.id}>
-                    <button
-                      type="button"
-                      onClick={() => openReceipt(tx)}
+                    <div
+                      {...rowButtonProps(() => openReceipt(tx))}
                       className="group -mx-2 flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-3 text-left transition-colors hover:bg-[#EBF4FC]/60 dark:hover:bg-white/[0.05]"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -392,7 +400,7 @@ export default function OwnerDashboardPage() {
                             {formatTxTitle(tx.productName, tx.provider)}
                           </p>
                           <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                            {tx.outletName.split(" · ")[0]} · {tx.userName} · {timeLabelWib(tx.createdAt).replace(" WIB", "")}
+                            <OutletLink outletId={tx.outletId} name={tx.outletName.split(" · ")[0] ?? tx.outletName} /> · {tx.userName} · {timeLabelWib(tx.createdAt).replace(" WIB", "")}
                           </p>
                         </div>
                       </div>
@@ -415,7 +423,7 @@ export default function OwnerDashboardPage() {
                           {status}
                         </span>
                       </div>
-                    </button>
+                    </div>
                   </li>
                 );
               })}

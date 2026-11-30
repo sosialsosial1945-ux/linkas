@@ -3,6 +3,10 @@ pub mod auth;
 pub mod catalog;
 pub mod expenses;
 pub mod health;
+pub mod insight_ai;
+pub mod insight_jobs;
+pub mod insight_kasir;
+pub mod insight_owner;
 pub mod outlets;
 pub mod receipts;
 pub mod receivables;
@@ -127,6 +131,19 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/api/v1/audit-logs", get(reports::list_audit_logs_handler))
         .route("/api/v1/ai/insights", get(ai_insights::ai_insights_handler))
+        // Progres & Strategi (AI): endpoint Owner & Kasir sengaja terpisah (A10)
+        .route(
+            "/api/v1/owner/outlets/{id}/insight",
+            get(insight_owner::owner_outlet_insight_handler),
+        )
+        .route(
+            "/api/v1/owner/outlets/{id}/insight/feedback",
+            post(insight_owner::owner_insight_feedback_handler),
+        )
+        .route(
+            "/api/v1/kasir/insight",
+            get(insight_kasir::kasir_insight_handler),
+        )
         .layer(RequestBodyLimitLayer::new(6 * 1024 * 1024)) // 6 MB cap (receipt max 5 MB)
         .layer(TraceLayer::new_for_http())
         .with_state(state)

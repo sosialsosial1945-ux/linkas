@@ -475,3 +475,43 @@ export interface ParseReceiptResponse {
   note: string;
   warning: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Progres & Strategi (AI) — Owner (Detail Gerai) & Kasir (dashboard). Endpoint terpisah.
+// ---------------------------------------------------------------------------
+export interface InsightFact {
+  id: string;
+  label: string;
+  value: string;
+  compareLabel?: string;
+  compareValue?: string;
+  changePct?: number;
+  direction?: "up" | "down" | "flat";
+}
+
+export interface InsightPoint {
+  text: string;
+  factIds: string[];
+  category?: string;
+}
+
+interface InsightBase {
+  outletId: string;
+  status: "READY" | "INSUFFICIENT";
+  source: "AI" | "FACTS_ONLY" | "INSUFFICIENT";
+  generatedAt: string;
+  progres: InsightPoint[];
+  strategi: InsightPoint[];
+  facts: InsightFact[];
+  message: string | null;
+}
+
+export interface OwnerOutletInsightResponse extends InsightBase {
+  period: "hari" | "minggu" | "bulan";
+  windowStart: string;
+  windowEnd: string;
+}
+
+export interface KasirInsightResponse extends InsightBase {
+  asOf: string;
+}

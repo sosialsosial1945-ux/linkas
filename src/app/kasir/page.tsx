@@ -10,6 +10,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useKasirContext } from "@/components/layout/KasirContext";
+import { KasirInsightPanel } from "@/components/kasir/KasirInsightPanel";
 import { LinkasIllustration } from "@/components/linkas/LinkasBrand";
 import { mascotForProduct } from "@/lib/mascots";
 import { SlotRoll, SplitFlap } from "@/components/linkas/TextFx";
@@ -27,7 +28,7 @@ import {
 
 /** SCR-02 Beranda kasir — port tab "kasir" prototype RapiUI. */
 export default function KasirHomePage() {
-  const { products, summary, transactions, openTxSheet, openReceipt, setHeaderPin } = useKasirContext();
+  const { outlet, products, summary, transactions, openTxSheet, openReceipt, setHeaderPin } = useKasirContext();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -96,6 +97,9 @@ export default function KasirHomePage() {
         </div>
       </section>
       <div ref={heroSentinelRef} aria-hidden="true" className="my-0! h-0" />
+
+      {/* Progres & Strategi (Kasir): Perlu Perhatian → Progres → Strategi */}
+      <KasirInsightPanel outletId={outlet.id} transactions={transactions} onOpenTx={(tx) => openReceipt(tx)} />
 
       {/* Ulangi transaksi terakhir */}
       {lastTemplate && lastProduct && (

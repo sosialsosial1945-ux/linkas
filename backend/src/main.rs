@@ -47,6 +47,9 @@ async fn main() {
     let state = AppState::new(db_pool, cookie_secure)
         .with_trust_proxy(trust_proxy)
         .with_demo_login(demo_login_enabled);
+    if state.db.is_some() {
+        tokio::spawn(linkkas_api::routes::insight_jobs::run_daily(state.clone()));
+    }
     let app = build_router(state);
 
     let has_platform_port = env::var("PORT").ok().is_some_and(|v| !v.trim().is_empty());

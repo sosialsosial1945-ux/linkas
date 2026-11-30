@@ -790,3 +790,107 @@ export type ReceivableType = (typeof RECEIVABLE_TYPES)[number];
 export type ReceivableStatus = (typeof RECEIVABLE_STATUSES)[number];
 export type ReceivablePaymentMethod =
   (typeof RECEIVABLE_PAYMENT_METHODS)[number];
+
+// ---------------------------------------------------------------------------
+// 13. Progres & Strategi (AI) — cache, umpan balik, dan log panggilan.
+// Owner & Kasir sengaja memakai tabel cache TERPISAH (fakta, prompt, cache tidak
+// boleh saling dipakai). Angka di `facts_json` selalu hasil SQL; AI hanya narasi.
+// ---------------------------------------------------------------------------
+export const ownerOutletInsights = pgTable(
+  "owner_outlet_insights",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    outletId: uuid("outlet_id")
+      .notNull()
+      .references(() => outlets.id),
+    /** `hari` | `minggu` | `bulan` */
+    period: varchar("period", { length: 10 }).notNull(),
+    /** Tanggal bisnis (WIB) saat insight dibuat; 1 baris per gerai × periode × hari. */
+    businessDate: date("business_date").notNull(),
+    factsJson: jsonb("facts_json").notNull(),
+    insightJson: jsonb("insight_json").notNull(),
+    /** `AI` | `FACTS_ONLY` | `INSUFFICIENT` */
+    source: varchar("source", { length: 20 }).notNull(),
+    generatedAt: timestamp("generated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("owner_outlet_insights_scope_uq").on(
+      t.outletId,
+      t.period,
+      t.businessDate
+    ),
+  ]
+);
+
+export const kasirOutletInsights = pgTable(
+  "kasir_outlet_insights",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    outletId: uuid("outlet_id")
+      .notNull()
+      .references(() => outlets.id),
+    businessDate: date("business_date").notNull(),
+    factsJson: jsonb("facts_json").notNull(),
+    insightJson: jsonb("insight_json").notNull(),
+    source: varchar("source", { length: 20 }).notNull(),
+    generatedAt: timestamp("generated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("kasir_outlet_insights_scope_uq").on(
+      t.outletId,
+      t.businessDate
+    ),
+  ]
+);
+
+export const insightFeedback = pgTable(
+  "insight_feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    outletId: uuid("outlet_id")
+      .notNull()
+      .references(() => outlets.id),
+    period: varchar("period", { length: 10 }).notNull(),
+    businessDate: date("business_date").notNull(),
+    /** `PROGRES` | `STRATEGI` */
+    block: varchar("block", { length: 12 }).notNull(),
+    /** `UP` | `DOWN` */
+    vote: varchar("vote", { length: 4 }).notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("insight_feedback_outlet_idx").on(t.outletId, t.businessDate)]
+);
+
+export const insightCallLogs = pgTable(
+  "insight_call_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** `OWNER` | `KASIR` */
+    role: varchar("role", { length: 10 }).notNull(),
+    outletId: uuid("outlet_id")
+      .notNull()
+      .references(() => outlets.id),
+    period: varchar("period", { length: 10 }).notNull(),
+    businessDate: date("business_date").notNull(),
+    attempt: integer("attempt").notNull(),
+    promptTokens: integer("prompt_tokens"),
+    outputTokens: integer("output_tokens"),
+    durationMs: integer("duration_ms").notNull(),
+    /** `PASSED` | `REJECTED` | `ERROR` | `SKIPPED` */
+    outcome: varchar("outcome", { length: 12 }).notNull(),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("insight_call_logs_created_idx").on(t.createdAt)]
+);
