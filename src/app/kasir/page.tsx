@@ -98,8 +98,8 @@ export default function KasirHomePage() {
       </section>
       <div ref={heroSentinelRef} aria-hidden="true" className="my-0! h-0" />
 
-      {/* Progres & Strategi (Kasir): Perlu Perhatian → Progres → Strategi */}
-      <KasirInsightPanel outletId={outlet.id} transactions={transactions} onOpenTx={(tx) => openReceipt(tx)} />
+      {/* Perlu perhatian (1 baris, hanya bila ada); Progres & Strategi ada di /kasir/progres */}
+      <KasirInsightPanel mode="attention" outletId={outlet.id} transactions={transactions} onOpenTx={(tx) => openReceipt(tx)} />
 
       {/* Ulangi transaksi terakhir */}
       {lastTemplate && lastProduct && (

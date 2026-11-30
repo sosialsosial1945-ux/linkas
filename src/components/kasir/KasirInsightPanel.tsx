@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, ChevronDown, ChevronRight, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import { InsightBlock, InsightSourceLabel } from "@/components/linkas/ProgressStrategy";
@@ -19,10 +20,13 @@ export function KasirInsightPanel({
   outletId,
   transactions,
   onOpenTx,
+  mode = "full",
 }: {
   outletId: string;
   transactions: TransactionDto[];
   onOpenTx: (tx: TransactionDto) => void;
+  /** `full` = halaman Progres & Strategi; `attention` = satu baris Perlu Perhatian di beranda kasir. */
+  mode?: "full" | "attention";
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [data, setData] = useState<KasirInsightResponse | null>(null);
@@ -60,6 +64,7 @@ export function KasirInsightPanel({
   }, []);
 
   useEffect(() => {
+    if (mode === "attention") return;
     let active = true;
     setLoading(true);
     setFailed(false);
@@ -76,7 +81,7 @@ export function KasirInsightPanel({
     return () => {
       active = false;
     };
-  }, [outletId]);
+  }, [mode, outletId]);
 
   const toggle = () => {
     setCollapsed((v) => {
@@ -93,6 +98,23 @@ export function KasirInsightPanel({
   const pending = pendingAll ?? transactions.filter((t) => t.status === "PENDING_VOID");
   const heldAmount = pending.reduce((s, t) => s + t.totalAmount, 0);
   const showAi = !failed;
+
+  if (mode === "attention") {
+    if (pending.length === 0) return null;
+    return (
+      <Link
+        href="/kasir/progres"
+        aria-label={`Perlu perhatian: ${pending.length} pembatalan menunggu persetujuan, ${formatRp(heldAmount)} tertahan`}
+        className="flex min-h-11 items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200"
+      >
+        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">
+          {pending.length} batal menunggu persetujuan · <span className="font-mono font-semibold tabular-nums">{formatRp(heldAmount)}</span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      </Link>
+    );
+  }
 
   if (!showAi && pending.length === 0) return null;
 

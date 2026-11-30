@@ -882,6 +882,17 @@ export function KasirShell({ children }: KasirShellProps) {
                   <p className="truncate font-mono text-xs font-bold text-[#15803D] tabular-nums dark:text-emerald-400">{headerPin.summaryValue}</p>
                 </div>
               )}
+              <Link
+                href="/kasir/progres"
+                aria-label="Progres & Strategi"
+                title="Progres & Strategi"
+                aria-current={pathname.startsWith("/kasir/progres") ? "page" : undefined}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl hover:bg-[#00529C]/10 dark:hover:bg-white/10 ${
+                  pathname.startsWith("/kasir/progres") ? "bg-[#00529C]/12 text-[#00529C] dark:bg-[#60B2FF]/15 dark:text-[#60B2FF]" : "text-[#F28C28]"
+                }`}
+              >
+                <Sparkles className="h-4 w-4" />
+              </Link>
               <button
                 type="button"
                 onClick={toggleTheme}
