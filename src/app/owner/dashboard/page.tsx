@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
@@ -129,6 +130,11 @@ export default function OwnerDashboardPage() {
   const [heroSentinelRef, deskPastHero] = usePastTop(64);
   const netProfitLabel = formatRp(kpi?.netBusinessProfit ?? 0);
   const pastHero = deskPastHero;
+  const [insightAll, setInsightAll] = useState(false);
+  const insightPoints = [
+    ...(insights?.summaryBullets ?? []),
+    ...(insights?.anomalies ?? []).map((a) => `${a.outletName}: ${a.message}`),
+  ];
   useEffect(() => {
     setHeaderPin({ solid: pastHero, summaryLabel: "Keuntungan bersih", summaryValue: netProfitLabel });
   }, [netProfitLabel, pastHero, setHeaderPin]);
@@ -318,6 +324,34 @@ export default function OwnerDashboardPage() {
         </article>
       </section>
       <div ref={heroSentinelRef} aria-hidden="true" className="my-0! h-0" />
+
+      {/* Insight AI: narasi dari /ai/insights (angka tetap dari SQL, BR-14) */}
+      {insightPoints.length > 0 && (
+        <section className="rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-[#F28C28]" />
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Insight AI</h2>
+            </div>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              {insights?.source === "AI_ENHANCED" ? "Dibantu AI" : "Analisis otomatis"}
+            </span>
+          </div>
+          <ul className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+            {(insightAll ? insightPoints : insightPoints.slice(0, 2)).map((point, i) => (
+              <li key={i} className="flex gap-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#00529C] dark:bg-[#60B2FF]" />
+                <span className="min-w-0">{point}</span>
+              </li>
+            ))}
+          </ul>
+          {insightPoints.length > 2 && (
+            <button type="button" onClick={() => setInsightAll((v) => !v)} className="mt-2 inline-flex h-11 cursor-pointer items-center text-sm font-semibold text-[#00529C] hover:underline dark:text-[#60B2FF]">
+              {insightAll ? "Tampilkan lebih sedikit" : `Lihat semua (${insightPoints.length})`}
+            </button>
+          )}
+        </section>
+      )}
 
       {/* Transaksi terbaru + grafik tren */}
       <Reveal as="section" className="grid grid-cols-1 gap-5 md:max-lg:grid-cols-2 xl:grid-cols-12">

@@ -293,7 +293,7 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setMobileNavOpen(false)}
             aria-label="Tutup menu"
-            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 md:hidden dark:hover:bg-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -430,9 +430,9 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
                 aria-label="Buka menu navigasi"
-                className="hidden h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-white"
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-700 md:hidden dark:border-slate-700 dark:text-white"
               >
-                <Menu className="h-4 w-4" />
+                <Menu className="h-5 w-5" />
               </button>
 
               <h1 className="truncate font-display text-lg font-bold text-slate-900 md:hidden dark:text-white">{pageTitle}</h1>
