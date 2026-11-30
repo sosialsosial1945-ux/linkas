@@ -28,7 +28,7 @@ export function LinkasProfitTrendChart({ data, compact = false }: { data: readon
   if (data.length === 0) {
     return (
       <div className="flex h-[215px] items-center justify-center text-xs text-slate-400">
-        Belum ada data pada rentang ini.
+        Belum ada transaksi.
       </div>
     );
   }

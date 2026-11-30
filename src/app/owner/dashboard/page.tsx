@@ -218,7 +218,7 @@ export default function OwnerDashboardPage() {
               Omzet <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{formatRp(totalTurnover)}</span>
             </p>
             <p className="mt-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              {kpi?.pendingVoidCount ? `${kpi.pendingVoidCount} menunggu persetujuan batal` : `${kpi?.voidedCount ?? 0} transaksi dibatalkan pada rentang ini`}
+              {kpi?.pendingVoidCount ? `${kpi.pendingVoidCount} menunggu persetujuan batal` : `${kpi?.voidedCount ?? 0} transaksi dibatalkan`}
             </p>
           </div>
 
@@ -369,7 +369,7 @@ export default function OwnerDashboardPage() {
           </div>
 
           {recent.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">Belum ada transaksi pada rentang ini.</p>
+            <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">Belum ada transaksi.</p>
           ) : (
             <ul className="flex-1 divide-y divide-slate-100 dark:divide-slate-800/80">
               {recent.map((tx) => {
@@ -424,7 +424,7 @@ export default function OwnerDashboardPage() {
         <div className="flex flex-col justify-between rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.14)] backdrop-blur-xl xl:col-span-7 dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Tren Keuntungan {rangeTitle(dateRange)}</h2>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Keuntungan {rangeTitle(dateRange)}</h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 {outletName ?? `Akumulasi ${outlets.length} gerai`} · Tanggal {formatDateId(selectedDate)}
               </p>
