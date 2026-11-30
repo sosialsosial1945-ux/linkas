@@ -2,16 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
 import { LinkasCalendarPopover, LinkasDonutRing, LinkasProfitTrendChart } from "@/components/linkas/LinkasOwnerCharts";
 import { formatRp, formatTxTitle, timeLabelWib, TX_STATUS_LABEL } from "@/lib/linkas/format";
-import { DATE_RANGE_OPTIONS, buildTrendPoints, rangeDates, rangeTitle, formatDateId, todayBusinessDate, type DateRangeKey } from "@/lib/linkas/owner-range";
+import { DATE_RANGE_OPTIONS, buildTrendPoints, rangeDates, rangeTitle, formatDateId } from "@/lib/linkas/owner-range";
 import { useColorScheme } from "@/lib/linkas/theme";
 import { ParallaxDecor, Reveal, usePastTop } from "@/components/linkas/ScrollEffects";
-import { MobileFilterBar, MobileSheet, SheetChip, SheetGroup, sheetSelectClass, shiftIsoDate } from "@/components/owner/MobileSheet";
 import type { AiInsightsResponse, DashboardReportResponse, ListTransactionsResponse, TransactionDto } from "@/types/api";
 
 function providerInitials(provider: string): string {
@@ -129,317 +127,16 @@ export default function OwnerDashboardPage() {
   const outletName = dashOutletId === "ALL" ? null : outlets.find((o) => o.id === dashOutletId)?.name;
 
   const [heroSentinelRef, deskPastHero] = usePastTop(64);
-  const [mobileHeroRef, mobilePastHero] = usePastTop(64);
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)");
-    const sync = () => setIsMobile(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
   const netProfitLabel = formatRp(kpi?.netBusinessProfit ?? 0);
-  const pastHero = isMobile ? mobilePastHero : deskPastHero;
+  const pastHero = deskPastHero;
   useEffect(() => {
     setHeaderPin({ solid: pastHero, summaryLabel: "Keuntungan bersih", summaryValue: netProfitLabel });
   }, [netProfitLabel, pastHero, setHeaderPin]);
   useEffect(() => () => setHeaderPin(null), [setHeaderPin]);
 
-  // ---------- Tampilan HP (< 768px) ----------
-  const todayIso = todayBusinessDate();
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [draft, setDraft] = useState<{ date: string; range: DateRangeKey; outlet: string }>({ date: selectedDate, range: dateRange, outlet: dashOutletId });
-  const [insightAll, setInsightAll] = useState(false);
-  const dateChipLabel =
-    dateRange === "hari"
-      ? selectedDate === todayIso
-        ? "Hari ini"
-        : selectedDate === shiftIsoDate(todayIso, -1)
-          ? "Kemarin"
-          : formatDateId(selectedDate)
-      : `${dateRange === "minggu" ? "7 hari" : "30 hari"} s.d. ${formatDateId(selectedDate)}`;
-  const avgOutletTx = outletRows.length > 0 ? outletRows.reduce((sum, r) => sum + r.txCount, 0) / outletRows.length : 0;
-  const crowdById = new Map((insights?.crowdStatusToday ?? []).map((c) => [c.outletId, c] as const));
-  const isTodayView = dateRange === "hari" && selectedDate === todayIso;
-  const crowdOf = (outletId: string, txCount: number): "RAMAI" | "NORMAL" | "SEPI" => {
-    const c = crowdById.get(outletId);
-    if (isTodayView && c) return c.label;
-    if (avgOutletTx <= 0) return "NORMAL";
-    const ratio = txCount / avgOutletTx;
-    return ratio >= 1.2 ? "RAMAI" : ratio <= 0.8 ? "SEPI" : "NORMAL";
-  };
-  const insightPoints = [
-    ...(insights?.summaryBullets ?? []),
-    ...(insights?.anomalies ?? []).map((a) => `${a.outletName}: ${a.message}`),
-  ];
-  const sortedOutletRows = [...outletRows].sort((a, b) => b.netProfit - a.netProfit);
-  const mobileCard = "rounded-2xl border border-white/90 bg-white/90 p-4 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.16)] dark:border-white/10 dark:bg-[#0E192D]/90 dark:shadow-none";
 
   return (
-    <>
-    {/* ===== HP: urutan prioritas — perlu tindakan, keuntungan, KPI, gerai, transaksi, grafik, insight ===== */}
-    <div className={`space-y-4 transition-opacity md:hidden ${loading ? "opacity-70" : ""}`}>
-      <MobileFilterBar
-        summary={`${dateChipLabel} · ${outletName ?? "Semua gerai"}`}
-        onOpen={() => {
-          setDraft({ date: selectedDate, range: dateRange, outlet: dashOutletId });
-          setFilterOpen(true);
-        }}
-      />
-
-      {kpi && kpi.pendingVoidCount > 0 && (
-        <Link href="/owner/pembatalan" className="flex min-h-14 items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 active:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-950/40">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
-            <AlertTriangle className="h-5 w-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-amber-900 dark:text-amber-200">Perlu tindakan</span>
-            <span className="block truncate text-sm text-amber-800 dark:text-amber-300">
-              {kpi.pendingVoidCount} pembatalan menunggu · <span className="font-mono tabular-nums">{formatRp(kpi.pendingVoidAmount)}</span> tertahan
-            </span>
-          </span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
-        </Link>
-      )}
-
-      <section className="linkas-hero-bri-card relative isolate overflow-hidden rounded-2xl border border-[#3898F0]/30 p-5 text-white shadow-[0_18px_38px_-14px_rgba(0,82,156,0.52)]">
-        <ParallaxDecor />
-        <p className="text-sm text-sky-100/90">Keuntungan bersih · {dateChipLabel.toLowerCase()}</p>
-        <p className="mt-1 font-display text-[32px] leading-tight font-bold tracking-tight tabular-nums">{netProfitLabel}</p>
-        <p className="mt-2 text-sm text-sky-100/90">
-          <span className="font-mono font-semibold text-white tabular-nums">{kpi?.activeTxCount ?? 0}</span> transaksi · Omzet{" "}
-          <span className="font-mono font-semibold text-white tabular-nums">{formatRp(totalTurnover)}</span>
-        </p>
-      </section>
-      <div ref={mobileHeroRef} aria-hidden="true" className="my-0! h-0" />
-
-      {/* KPI lain: geser horizontal, kartu ~160px dengan snap */}
-      <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
-        {[
-          { label: "Keuntungan kotor", value: formatRp(kpi?.grossProfit ?? 0), tone: "text-slate-900 dark:text-white", href: "/owner/pengaturan" },
-          { label: "Pengeluaran", value: `-${formatRp(kpi?.totalExpense ?? 0)}`, tone: "text-rose-600 dark:text-rose-400", href: "/owner/pengeluaran" },
-          { label: `Non tunai · ${nonCashPct}%`, value: formatRp(kpi?.totalNonCash ?? 0), tone: "text-slate-900 dark:text-white", href: txHref() },
-          { label: "Tunai", value: formatRp(kpi?.totalCash ?? 0), tone: "text-slate-900 dark:text-white", href: txHref() },
-          { label: "Piutang aktif", value: formatRp(kpi?.openReceivableAmount ?? 0), tone: "text-amber-700 dark:text-amber-400", href: "/owner/pengeluaran" },
-          { label: "Dibatalkan", value: `${kpi?.voidedCount ?? 0} trx`, tone: "text-rose-600 dark:text-rose-400", href: "/owner/pembatalan" },
-          ...(target ? [{ label: `Target ${target.targetTrx} trx`, value: `${target.pct}%`, tone: "text-[#00529C] dark:text-[#60B2FF]", href: txHref() }] : []),
-        ].map((k) => (
-          <Link key={k.label} href={k.href} className={`${mobileCard} w-[160px] shrink-0 snap-start`}>
-            <p className="truncate text-sm text-slate-500 dark:text-slate-400">{k.label}</p>
-            <p className={`mt-1.5 truncate font-mono text-base font-bold whitespace-nowrap tabular-nums ${k.tone}`}>{k.value}</p>
-          </Link>
-        ))}
-      </div>
-
-      {/* Performa per gerai: kartu, bukan tabel */}
-      <section className={mobileCard}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Performa gerai ({outletRows.length})</h2>
-          <Link href="/owner/transaksi" className="inline-flex h-11 items-center text-sm font-semibold text-[#00529C] dark:text-[#60B2FF]">Per gerai →</Link>
-        </div>
-        <ul className="mt-1 divide-y divide-slate-100 dark:divide-slate-800/80">
-          {sortedOutletRows.map((row) => {
-            const crowd = crowdOf(row.outletId, row.txCount);
-            const cancel = row.pendingVoidCount + row.voidedCount;
-            return (
-              <li key={row.outletId}>
-                <Link href={`/owner/gerai/${row.outletId}`} className="block space-y-1 py-3 active:bg-[#EBF4FC]/60 dark:active:bg-white/[0.05]">
-                  <div className="flex items-center gap-3">
-                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900 dark:text-white">{row.name}</p>
-                    <p className="shrink-0 font-mono text-[15px] font-bold whitespace-nowrap text-[#15803D] tabular-nums dark:text-emerald-400">{formatRp(row.netProfit)}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <p className="min-w-0 flex-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                      <span className="font-mono tabular-nums">{row.txCount}</span> trx · Omzet <span className="font-mono tabular-nums">{formatRp(row.totalTurnover)}</span>
-                    </p>
-                    <span
-                      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${
-                        crowd === "RAMAI"
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
-                          : crowd === "SEPI"
-                            ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                            : "bg-[#EBF4FC] text-[#00529C] dark:bg-[#00529C]/25 dark:text-[#60B2FF]"
-                      }`}
-                    >
-                      {crowd === "RAMAI" ? "Ramai" : crowd === "SEPI" ? "Sepi" : "Normal"}
-                    </span>
-                  </div>
-                  <p className="truncate font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                    Tunai {formatRp(row.totalCash)} · Non tunai {formatRp(row.totalNonCash)}
-                    {row.expense > 0 ? ` · Biaya -${formatRp(row.expense)}` : ""}
-                    {cancel > 0 ? ` · ${cancel} batal` : ""}
-                  </p>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      {/* Transaksi terbaru */}
-      <section className={mobileCard}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Transaksi terbaru</h2>
-          <Link href={txHref()} className="inline-flex h-11 items-center text-sm font-semibold text-[#00529C] dark:text-[#60B2FF]">Lihat semua</Link>
-        </div>
-        {recent.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Belum ada transaksi pada rentang ini.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
-            {recent.map((tx) => {
-              const status = TX_STATUS_LABEL[tx.status];
-              return (
-                <li key={tx.id}>
-                  <button type="button" onClick={() => openReceipt(tx)} className="w-full cursor-pointer space-y-1 py-3 text-left">
-                    <div className="flex items-center gap-3">
-                      <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900 dark:text-white">{formatTxTitle(tx.productName, tx.provider)}</p>
-                      <p className="shrink-0 font-mono text-[15px] font-bold whitespace-nowrap text-slate-900 tabular-nums dark:text-white">{formatRp(tx.totalAmount)}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <p className="min-w-0 flex-1 truncate text-sm text-slate-500 dark:text-slate-400">
-                        {tx.outletName.split(" · ")[0]} · {tx.userName} · {timeLabelWib(tx.createdAt)} · <span className="text-[#15803D] dark:text-emerald-400">+{formatRp(tx.netProfit)}</span>
-                      </p>
-                      <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${status === "Aktif" ? "bg-[#EBF4FC] text-[#00529C] dark:bg-[#00529C]/25 dark:text-[#60B2FF]" : status === "Menunggu" ? "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300" : "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400"}`}>
-                        {status}
-                      </span>
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {/* Grafik: satu grafik per kartu */}
-      <section className={mobileCard}>
-        <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Tren keuntungan {rangeTitle(dateRange).toLowerCase()}</h2>
-        <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">Total <span className="font-mono font-semibold text-slate-900 tabular-nums dark:text-white">{netProfitLabel}</span></p>
-        <LinkasProfitTrendChart data={trendPoints} compact />
-      </section>
-
-      <section className={mobileCard}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Rincian perputaran</h2>
-          <Link href="/owner/pengeluaran" className="inline-flex h-11 items-center text-sm font-semibold text-[#00529C] dark:text-[#60B2FF]">Lihat biaya</Link>
-        </div>
-        <div className="flex items-center gap-4">
-          <LinkasDonutRing percentage={nonCashPct} primaryColor={isDark ? "#3898F0" : "#00529C"} label="Non tunai" />
-          <dl className="min-w-0 flex-1 space-y-2 text-sm">
-            {[
-              { k: "Non tunai", v: formatRp(kpi?.totalNonCash ?? 0), dot: "bg-[#00529C] dark:bg-[#3898F0]" },
-              { k: "Tunai", v: formatRp(kpi?.totalCash ?? 0), dot: "bg-sky-400" },
-              { k: "Total perputaran", v: formatRp(totalTurnover), dot: "bg-slate-400" },
-            ].map((r) => (
-              <div key={r.k} className="flex items-center gap-2">
-                <dt className="flex min-w-0 flex-1 items-center gap-2 truncate text-slate-600 dark:text-slate-300">
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${r.dot}`} />
-                  {r.k}
-                </dt>
-                <dd className="shrink-0 font-mono font-bold whitespace-nowrap text-slate-900 tabular-nums dark:text-white">{r.v}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      <section className={mobileCard}>
-        <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Rincian bank & e-wallet</h2>
-        <div className="mt-2 mb-1 inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
-          {(["Semua", "Bank", "E-Wallet"] as const).map((tab) => (
-            <button key={tab} type="button" onClick={() => setChannelMixTab(tab)} className={`h-9 cursor-pointer rounded-lg px-3 text-sm font-semibold ${channelMixTab === tab ? "bg-white text-[#00529C] shadow-2xs dark:bg-[#111827] dark:text-[#60B2FF]" : "text-slate-500 dark:text-slate-400"}`}>
-              {tab}
-            </button>
-          ))}
-        </div>
-        {breakdown.length === 0 ? (
-          <p className="py-4 text-sm text-slate-500 dark:text-slate-400">Belum ada transaksi bank atau e-wallet.</p>
-        ) : (
-          <ul>
-            {breakdown.map((item) => (
-              <li key={item.key}>
-                <Link href={txHref({ productId: item.productId, provider: item.provider })} className="block space-y-1.5 py-2.5">
-                  <div className="flex items-center gap-3 text-sm">
-                    <span className="min-w-0 flex-1 truncate font-semibold text-slate-800 dark:text-white">{item.label}</span>
-                    <span className="shrink-0 font-mono font-bold whitespace-nowrap text-[#15803D] tabular-nums dark:text-emerald-400">{formatRp(item.profit)}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div style={{ width: `${item.pct}%` }} className="h-full rounded-full bg-[#00529C] dark:bg-[#3898F0]" />
-                  </div>
-                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400">{item.trx} transaksi · {item.category}</p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {insightPoints.length > 0 && (
-        <section className={mobileCard}>
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#F28C28]" />
-            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Insight AI</h2>
-          </div>
-          <ul className="mt-2 space-y-2">
-            {(insightAll ? insightPoints : insightPoints.slice(0, 2)).map((point, i) => (
-              <li key={i} className="flex gap-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#00529C] dark:bg-[#60B2FF]" />
-                <span className="min-w-0">{point}</span>
-              </li>
-            ))}
-          </ul>
-          {insightPoints.length > 2 && (
-            <button type="button" onClick={() => setInsightAll((v) => !v)} className="mt-1 inline-flex h-11 cursor-pointer items-center text-sm font-semibold text-[#00529C] dark:text-[#60B2FF]">
-              {insightAll ? "Tampilkan lebih sedikit" : `Lihat semua (${insightPoints.length})`}
-            </button>
-          )}
-        </section>
-      )}
-
-      <MobileSheet
-        open={filterOpen}
-        title="Filter ringkasan"
-        onClose={() => setFilterOpen(false)}
-        footer={
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedDate(draft.date);
-              setDateRange(draft.range);
-              setDashOutletId(draft.outlet);
-              setFilterOpen(false);
-            }}
-            className="h-12 w-full cursor-pointer rounded-xl bg-[#00529C] text-base font-semibold text-white dark:bg-[#0066C0]"
-          >
-            Terapkan
-          </button>
-        }
-      >
-        <SheetGroup label="Tanggal">
-          <div className="flex flex-wrap gap-2">
-            <SheetChip active={draft.range === "hari" && draft.date === todayIso} onClick={() => setDraft((d) => ({ ...d, date: todayIso, range: "hari" }))}>Hari ini</SheetChip>
-            <SheetChip active={draft.range === "hari" && draft.date === shiftIsoDate(todayIso, -1)} onClick={() => setDraft((d) => ({ ...d, date: shiftIsoDate(todayIso, -1), range: "hari" }))}>Kemarin</SheetChip>
-            <SheetChip active={draft.range === "minggu"} onClick={() => setDraft((d) => ({ ...d, date: todayIso, range: "minggu" }))}>7 hari</SheetChip>
-            <SheetChip active={draft.range === "bulan"} onClick={() => setDraft((d) => ({ ...d, date: todayIso, range: "bulan" }))}>30 hari</SheetChip>
-          </div>
-          <label className="mt-2 block text-sm text-slate-500 dark:text-slate-400">
-            Pilih tanggal
-            <input type="date" value={draft.date} max={todayIso} onChange={(e) => e.target.value && setDraft((d) => ({ ...d, date: e.target.value }))} className={`${sheetSelectClass} mt-1`} />
-          </label>
-        </SheetGroup>
-        <SheetGroup label="Gerai">
-          <select value={draft.outlet} onChange={(e) => setDraft((d) => ({ ...d, outlet: e.target.value }))} className={sheetSelectClass}>
-            <option value="ALL">Semua {outlets.length} gerai</option>
-            {outlets.map((o) => (
-              <option key={o.id} value={o.id}>{o.name}</option>
-            ))}
-          </select>
-        </SheetGroup>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Saring per jenis transaksi tersedia di halaman Transaksi.</p>
-      </MobileSheet>
-    </div>
-
-    <div className={`space-y-6 transition-opacity max-md:hidden ${loading ? "opacity-70" : ""}`}>
+    <div className={`space-y-6 transition-opacity ${loading ? "opacity-70" : ""}`}>
       <div ref={filterStickyRef} aria-hidden="true" className="my-0! h-0" />
       {/* Judul + bar filter: menempel di bawah header (desktop) agar filter selalu terjangkau */}
       <div
@@ -828,6 +525,5 @@ export default function OwnerDashboardPage() {
         </div>
       </Reveal>
     </div>
-    </>
   );
 }
