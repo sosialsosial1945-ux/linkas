@@ -425,7 +425,7 @@ function TransaksiPageInner() {
                       </span>
                     </div>
                     <p className="truncate font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                      Pokok {formatRp(tx.principalAmount)} · <span className="font-semibold text-[#15803D] dark:text-emerald-400">+{formatRp(tx.netProfit)}</span> · {PAYMENT_METHOD_LABEL[tx.paymentMethod]} · {CHANNEL_LABEL[tx.channel]} · {tx.txNumber}
+                      Pokok {formatRp(tx.principalAmount)} · Admin {formatRp(tx.profitAmount)} · <span className="font-semibold text-[#15803D] dark:text-emerald-400">+{formatRp(tx.netProfit)}</span> · {PAYMENT_METHOD_LABEL[tx.paymentMethod]} · {CHANNEL_LABEL[tx.channel]} · {tx.txNumber}
                     </p>
                   </button>
                 </li>

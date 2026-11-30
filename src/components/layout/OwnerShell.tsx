@@ -348,6 +348,15 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
         >
           <Smartphone className="h-4 w-4" />
         </button>
+        <button
+          type="button"
+          onClick={handleCopyPortalLink}
+          title="Salin tautan portal kasir"
+          aria-label="Salin tautan portal kasir"
+          className="hidden h-11 w-full cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:bg-[#00529C]/[0.07] md:max-lg:flex dark:text-slate-400"
+        >
+          {copiedLink ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+        </button>
         <div className="space-y-2 rounded-xl border border-slate-200/70 bg-slate-50 p-3 md:max-lg:hidden dark:border-slate-700/60 dark:bg-slate-800/60">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">Portal Kasir Mobile</p>

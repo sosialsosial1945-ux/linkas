@@ -221,6 +221,7 @@ export default function OwnerDashboardPage() {
           { label: `Non tunai · ${nonCashPct}%`, value: formatRp(kpi?.totalNonCash ?? 0), tone: "text-slate-900 dark:text-white", href: txHref() },
           { label: "Tunai", value: formatRp(kpi?.totalCash ?? 0), tone: "text-slate-900 dark:text-white", href: txHref() },
           { label: "Piutang aktif", value: formatRp(kpi?.openReceivableAmount ?? 0), tone: "text-amber-700 dark:text-amber-400", href: "/owner/pengeluaran" },
+          { label: "Dibatalkan", value: `${kpi?.voidedCount ?? 0} trx`, tone: "text-rose-600 dark:text-rose-400", href: "/owner/pembatalan" },
           ...(target ? [{ label: `Target ${target.targetTrx} trx`, value: `${target.pct}%`, tone: "text-[#00529C] dark:text-[#60B2FF]", href: txHref() }] : []),
         ].map((k) => (
           <Link key={k.label} href={k.href} className={`${mobileCard} w-[160px] shrink-0 snap-start`}>
@@ -234,7 +235,7 @@ export default function OwnerDashboardPage() {
       <section className={mobileCard}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">Performa gerai ({outletRows.length})</h2>
-          <Link href="/owner/gerai-penjaga" className="inline-flex h-11 items-center text-sm font-semibold text-[#00529C] dark:text-[#60B2FF]">Semua</Link>
+          <Link href="/owner/transaksi" className="inline-flex h-11 items-center text-sm font-semibold text-[#00529C] dark:text-[#60B2FF]">Per gerai →</Link>
         </div>
         <ul className="mt-1 divide-y divide-slate-100 dark:divide-slate-800/80">
           {sortedOutletRows.map((row) => {
