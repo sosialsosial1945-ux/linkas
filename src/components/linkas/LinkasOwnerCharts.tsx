@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatRp } from "@/lib/linkas/format";
 import { toBusinessDate } from "@/lib/domain/business-date";
@@ -131,12 +131,14 @@ export function LinkasProfitTrendChart({ data, compact = false }: { data: readon
           <path d={netAreaPath} fill="url(#linkasBriAreaGradDark)" className="hidden dark:block" />
 
           <path
+            key={netLinePath}
             d={netLinePath}
+            pathLength={1}
             fill="none"
             stroke="currentColor"
             strokeWidth="2.75"
             strokeLinecap="round"
-            className="text-[#00529C] dark:text-[#3898F0]"
+            className="lk-draw text-[#00529C] dark:text-[#3898F0]"
           />
 
           {hoveredIdx !== null && activeCoord && (
@@ -225,6 +227,12 @@ export function LinkasDonutRing({
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (clamped / 100) * circumference;
+  // Outline draw: cincin digambar dari kosong saat pertama tampil.
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setDrawn(true));
+    return () => window.cancelAnimationFrame(id);
+  }, []);
 
   return (
     <div className="relative inline-flex shrink-0 items-center justify-center">
@@ -239,8 +247,8 @@ export function LinkasDonutRing({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-          className="transition-all duration-500 ease-out"
+          strokeDashoffset={drawn ? dashOffset : circumference}
+          className="transition-[stroke-dashoffset] duration-1000 ease-out motion-reduce:transition-none"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">

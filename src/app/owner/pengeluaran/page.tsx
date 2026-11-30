@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Building2, CheckCircle2, Plus, Receipt, Wallet, X } from "lucide-react";
 import { apiFetch, createIdempotencyKey } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
+import { LetterDrop } from "@/components/linkas/TextFx";
 import { LinkasCalendarPopover } from "@/components/linkas/LinkasOwnerCharts";
 import {
   EXPENSE_CATEGORY_OPTIONS,
@@ -196,7 +197,7 @@ export default function OwnerPengeluaranPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Pengeluaran & Piutang</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><LetterDrop text="Pengeluaran & Piutang" /></h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Pantau biaya operasional gerai maupun pusat serta kelola pelunasan piutang pelanggan. Rentang 30 hari sampai {formatDateId(selectedDate)}.
           </p>

@@ -18,6 +18,7 @@ import { apiFetch, LinkKasApiError } from "@/lib/api/client";
 import { useColorScheme } from "@/lib/linkas/theme";
 import type { DemoStatusResponse, LoginResponseData, UserRole } from "@/types/api";
 import { LinkasBrandLogo, LinkasIllustration } from "@/components/linkas/LinkasBrand";
+import { GlitchText } from "@/components/linkas/TextFx";
 
 const ROLE_SHORTCUTS: { role: UserRole; label: string; userCode: string }[] = [
   { role: "STAFF", label: "Pegawai", userCode: "PEG-G1-01" },
@@ -267,14 +268,14 @@ export default function LoginPage() {
 
               {errorMsg && (
                 <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
-                  {errorMsg}
+                  <GlitchText text={errorMsg} />
                 </p>
               )}
 
               <button
                 type="submit"
                 disabled={submitting || demoBusyRole !== null}
-                className="linkas-bri-gradient mt-1 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white shadow-[0_10px_24px_-6px_rgba(0,82,156,0.45)] transition-all disabled:opacity-70"
+                className="linkas-bri-gradient lk-shine mt-1 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white shadow-[0_10px_24px_-6px_rgba(0,82,156,0.45)] transition-all disabled:opacity-70"
               >
                 <KeyRound className="h-4 w-4" />
                 <span>{submitting ? "Memeriksa…" : "Masuk"}</span>

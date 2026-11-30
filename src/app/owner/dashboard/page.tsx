@@ -11,6 +11,7 @@ import { formatRp, formatTxTitle, timeLabelWib, TX_STATUS_LABEL } from "@/lib/li
 import { DATE_RANGE_OPTIONS, buildTrendPoints, rangeDates, rangeTitle, formatDateId } from "@/lib/linkas/owner-range";
 import { useColorScheme } from "@/lib/linkas/theme";
 import { ParallaxDecor, Reveal, usePastTop } from "@/components/linkas/ScrollEffects";
+import { LetterDrop, SlotRoll, SplitFlap, SplitReveal } from "@/components/linkas/TextFx";
 import type { AiInsightsResponse, DashboardReportResponse, ListTransactionsResponse, TransactionDto } from "@/types/api";
 
 function providerInitials(provider: string): string {
@@ -153,7 +154,7 @@ export default function OwnerDashboardPage() {
         }`}
       >
         <div className="flex items-center gap-3">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Ringkasan</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><LetterDrop text="Ringkasan" /></h1>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             Operasional Aktif
@@ -213,7 +214,7 @@ export default function OwnerDashboardPage() {
           </div>
 
           <div>
-            <p className="font-display text-3xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white">{kpi?.activeTxCount ?? 0}</p>
+            <p className="font-display text-3xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white"><SplitFlap value={String(kpi?.activeTxCount ?? 0)} /></p>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Omzet <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{formatRp(totalTurnover)}</span>
             </p>
@@ -229,14 +230,15 @@ export default function OwnerDashboardPage() {
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-800">
               <div
+                key={`target-${target?.pct ?? 0}`}
                 style={{ width: `${target?.pct ?? 0}%` }}
-                className="h-full rounded-full bg-gradient-to-r from-[#00529C] via-[#0072CE] to-[#38BDF8] transition-all duration-500"
+                className="lk-liquid h-full rounded-full bg-gradient-to-r from-[#00529C] via-[#0072CE] to-[#38BDF8] transition-all duration-500"
               />
             </div>
           </div>
         </article>
 
-        <article className="linkas-hero-bri-card relative isolate flex flex-col justify-between gap-3.5 overflow-hidden rounded-2xl border border-[#3898F0]/30 p-5 text-white shadow-[0_18px_38px_-14px_rgba(0,82,156,0.52)]">
+        <article className="linkas-hero-bri-card lk-shine relative isolate flex flex-col justify-between gap-3.5 overflow-hidden rounded-2xl border border-[#3898F0]/30 p-5 text-white shadow-[0_18px_38px_-14px_rgba(0,82,156,0.52)]">
           <ParallaxDecor />
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold text-sky-100/90">Keuntungan Bersih & Perputaran</h2>
@@ -247,7 +249,7 @@ export default function OwnerDashboardPage() {
 
           <div className="space-y-3">
             <div>
-              <p className="font-display text-3xl font-bold tracking-tight text-white tabular-nums">{formatRp(kpi?.netBusinessProfit ?? 0)}</p>
+              <p className="font-display text-3xl font-bold tracking-tight text-white tabular-nums"><SlotRoll value={formatRp(kpi?.netBusinessProfit ?? 0)} /></p>
               <p className="mt-1 text-xs text-sky-100/80">
                 Kotor <span className="font-mono font-semibold text-white">{formatRp(kpi?.grossProfit ?? 0)}</span> · Biaya{" "}
                 <span className="font-mono text-rose-200">-{formatRp(kpi?.totalExpense ?? 0)}</span>
@@ -331,7 +333,7 @@ export default function OwnerDashboardPage() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#F28C28]" />
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Catatan Penting untuk Anda</h2>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white"><SplitReveal text="Catatan Penting untuk Anda" /></h2>
             </div>
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
               Dari data transaksi Anda
@@ -358,7 +360,7 @@ export default function OwnerDashboardPage() {
         <div className="flex flex-col rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.14)] backdrop-blur-xl xl:col-span-5 dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 max-lg:sticky max-lg:top-16 max-lg:z-10 max-lg:-mx-5 max-lg:-mt-5 max-lg:rounded-t-2xl max-lg:bg-white/95 max-lg:px-5 max-lg:pt-5 max-lg:backdrop-blur-md dark:border-white/8 dark:max-lg:bg-[#0E192D]/95">
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Transaksi Terbaru</h2>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white"><SplitReveal text="Transaksi Terbaru" /></h2>
               <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
                 +{kpi?.activeTxCount ?? 0} aktif
               </span>
@@ -424,7 +426,7 @@ export default function OwnerDashboardPage() {
         <div className="flex flex-col justify-between rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.14)] backdrop-blur-xl xl:col-span-7 dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Keuntungan {rangeTitle(dateRange)}</h2>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white"><SplitReveal key={dateRange} text={`Keuntungan ${rangeTitle(dateRange)}`} /></h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 {outletName ?? `Akumulasi ${outlets.length} gerai`} · Tanggal {formatDateId(selectedDate)}
               </p>
@@ -444,7 +446,7 @@ export default function OwnerDashboardPage() {
         <div className="space-y-4 rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.14)] backdrop-blur-xl xl:col-span-5 dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Rincian Bank & E-Wallet</h2>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white"><SplitReveal text="Rincian Bank & E-Wallet" /></h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400"><span className="md:hidden">Ketuk baris untuk saring transaksi bank/e-wallet terkait</span><span className="max-md:hidden">Klik baris untuk saring transaksi bank/e-wallet terkait</span></p>
             </div>
             <div className="inline-flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
@@ -478,7 +480,7 @@ export default function OwnerDashboardPage() {
                 <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                   <div
                     style={{ width: `${item.pct}%` }}
-                    className={`h-full rounded-full transition-all duration-300 ${item.category === "E-Wallet" ? "bg-[#0066C0] dark:bg-[#3898F0]" : "bg-[#00529C] dark:bg-[#60B2FF]"}`}
+                    className={`lk-liquid h-full rounded-full transition-all duration-300 ${item.category === "E-Wallet" ? "bg-[#0066C0] dark:bg-[#3898F0]" : "bg-[#00529C] dark:bg-[#60B2FF]"}`}
                   />
                 </div>
                 <p className="font-mono text-[11px] text-slate-400">
@@ -492,7 +494,7 @@ export default function OwnerDashboardPage() {
         <div className="space-y-4 rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.14)] backdrop-blur-xl xl:col-span-7 dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Performa Gerai ({outletRows.length})</h2>
+              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white"><SplitReveal text={`Performa Gerai (${outletRows.length})`} /></h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400"><span className="md:hidden">Ketuk salah satu gerai untuk melihat ringkasan dan alur hari ini di gerai tersebut</span><span className="max-md:hidden">Klik salah satu gerai untuk melihat ringkasan dan alur hari ini di gerai tersebut</span></p>
             </div>
             <Link href="/owner/transaksi" className="cursor-pointer text-xs font-semibold text-[#00529C] hover:underline dark:text-[#60B2FF]">

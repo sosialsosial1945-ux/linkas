@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Calculator, KeyRound, Pencil, Plus, SlidersHorizontal, Store, Users, X } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
+import { LetterDrop } from "@/components/linkas/TextFx";
 import { formatLastLogin, formatRp, parseAmountInput, providerLabelFor, providersFor } from "@/lib/linkas/format";
 import type { DashboardReportResponse, OutletDto, ProfitQuoteDto, ProfitRuleDto, UserListItemDto } from "@/types/api";
 
@@ -243,7 +244,7 @@ export default function OwnerPengaturanPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Pengaturan Sistem</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><LetterDrop text="Pengaturan Sistem" /></h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Atur tarif per rentang nominal, daftar gerai aktif, dan akun PIN kasir.</p>
         </div>
         <div className="inline-flex self-start rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">

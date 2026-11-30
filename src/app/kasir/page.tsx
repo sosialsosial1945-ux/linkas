@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useKasirContext } from "@/components/layout/KasirContext";
 import { LinkasIllustration } from "@/components/linkas/LinkasBrand";
 import { mascotForProduct } from "@/lib/mascots";
+import { SlotRoll, SplitFlap } from "@/components/linkas/TextFx";
 import { ParallaxDecor, useHeaderPinSentinel, usePastTop } from "@/components/linkas/ScrollEffects";
 import {
   PAYMENT_METHOD_LABEL,
@@ -61,18 +62,18 @@ export default function KasirHomePage() {
   return (
     <>
       {/* Kartu ringkasan gradien BRI */}
-      <section className="linkas-hero-bri-card relative isolate space-y-3.5 overflow-hidden rounded-2xl border border-[#3898F0]/30 p-4 text-white shadow-[0_16px_34px_-12px_rgba(0,82,156,0.52)]">
+      <section className="linkas-hero-bri-card lk-shine relative isolate space-y-3.5 overflow-hidden rounded-2xl border border-[#3898F0]/30 p-4 text-white shadow-[0_16px_34px_-12px_rgba(0,82,156,0.52)]">
         <ParallaxDecor />
         <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
           <div>
             <p className="text-[11px] font-medium text-sky-100/85">Keuntungan bersih hari ini</p>
             <p className="mt-0.5 font-display text-2xl font-bold text-white tabular-nums">
-              {formatRp(todayNetProfit)}
+              <SlotRoll value={formatRp(todayNetProfit)} />
             </p>
           </div>
           <div className="text-right">
             <p className="text-[11px] text-sky-100/80">Transaksi aktif</p>
-            <p className="mt-0.5 font-mono text-base font-bold text-white tabular-nums">{activeCount} trx</p>
+            <p className="mt-0.5 font-mono text-base font-bold text-white tabular-nums"><SplitFlap value={String(activeCount)} /> trx</p>
           </div>
         </div>
 
@@ -133,7 +134,7 @@ export default function KasirHomePage() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          {products.map((prod) => {
+          {products.map((prod, pi) => {
             const isOutflow = prod.cashFlowDirection === "OUTFLOW";
             const providers = providersFor(prod);
             return (
@@ -149,7 +150,8 @@ export default function KasirHomePage() {
                     alt={`Ilustrasi ${prod.name}`}
                     width={40}
                     height={40}
-                    className={`h-10 w-10 shrink-0 rounded-xl border object-cover ${
+                    style={{ "--i": pi } as React.CSSProperties}
+                    className={`lk-rotate-in h-10 w-10 shrink-0 rounded-xl border object-cover ${
                       isOutflow ? "border-amber-200 dark:border-amber-500/30" : "border-[#00529C]/12 dark:border-white/12"
                     }`}
                   />

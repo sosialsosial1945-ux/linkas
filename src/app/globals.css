@@ -620,6 +620,105 @@ dialog.lk-dialog::backdrop {
   }
 }
 
+/* ===== TextFx: efek teks & angka (components/linkas/TextFx.tsx) ===== */
+/* Slot roll */
+.lk-slot { display: inline-flex; align-items: flex-end; line-height: 1; font-variant-numeric: tabular-nums; }
+.lk-slot-col { display: inline-block; height: 1em; overflow: hidden; }
+.lk-slot-strip { display: flex; flex-direction: column; transition: transform 800ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+.lk-slot-strip > span { display: block; height: 1em; line-height: 1; }
+
+/* Split-flap */
+.lk-flap-wrap { display: inline-flex; perspective: 320px; }
+.lk-flap { display: inline-block; transform-origin: 50% 0; animation: lk-flap-in 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes lk-flap-in {
+  0% { transform: rotateX(-92deg); opacity: 0.15; }
+  65% { transform: rotateX(14deg); opacity: 1; }
+  100% { transform: rotateX(0deg); opacity: 1; }
+}
+
+/* Letter drop */
+.lk-drop { display: inline-block; animation: lk-drop 520ms cubic-bezier(0.3, 1.5, 0.5, 1) both; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes lk-drop {
+  0% { transform: translateY(-0.75em); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* Split reveal */
+.lk-split { position: relative; display: inline-block; }
+.lk-split-a, .lk-split-b { display: inline-block; opacity: 0; transition: transform 480ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 480ms ease-out; }
+.lk-split-a { clip-path: inset(0 0 50% 0); transform: translateX(-14px); }
+.lk-split-b { position: absolute; inset: 0; clip-path: inset(50% 0 0 0); transform: translateX(14px); }
+.lk-split.is-in .lk-split-a, .lk-split.is-in .lk-split-b { opacity: 1; transform: none; }
+
+/* Rotate-in */
+.lk-rotate-in { animation: lk-rotate-in 560ms cubic-bezier(0.2, 1.3, 0.4, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes lk-rotate-in {
+  0% { transform: rotate(-120deg) scale(0.4); opacity: 0; }
+  100% { transform: rotate(0) scale(1); opacity: 1; }
+}
+
+/* Shine sweep: sekali saat muncul, ulang saat hover */
+.lk-shine { position: relative; overflow: hidden; }
+.lk-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 32%, rgba(255, 255, 255, 0.42) 50%, transparent 68%);
+  transform: translateX(-130%);
+  animation: lk-shine 1100ms ease-out 450ms 1 both;
+}
+.lk-shine:hover::after { animation: lk-shine-hover 900ms ease-out 1 both; }
+@keyframes lk-shine { to { transform: translateX(130%); } }
+@keyframes lk-shine-hover { from { transform: translateX(-130%); } to { transform: translateX(130%); } }
+
+/* Outline draw (garis SVG dengan pathLength="1") */
+.lk-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lk-draw 1100ms cubic-bezier(0.4, 0, 0.2, 1) 150ms both; }
+@keyframes lk-draw { to { stroke-dashoffset: 0; } }
+
+/* Liquid fill */
+.lk-liquid { position: relative; overflow: hidden; transform-origin: left center; animation: lk-fill 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.lk-liquid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent) no-repeat;
+  background-size: 45% 100%;
+  animation: lk-wave 1500ms ease-in-out 900ms 2 both;
+}
+@keyframes lk-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes lk-wave { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+
+/* Glitch (pesan kesalahan) */
+.lk-glitch { position: relative; display: inline-block; }
+.lk-glitch::before, .lk-glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.lk-glitch::before { color: #0ea5e9; animation: lk-glitch-a 320ms steps(2, end) 2; }
+.lk-glitch::after { color: #f43f5e; animation: lk-glitch-b 320ms steps(2, end) 2; }
+@keyframes lk-glitch-a {
+  0% { opacity: 0.85; transform: translate(-2px, -1px); clip-path: inset(0 0 55% 0); }
+  50% { opacity: 0.85; transform: translate(2px, 1px); clip-path: inset(40% 0 20% 0); }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes lk-glitch-b {
+  0% { opacity: 0.85; transform: translate(2px, 1px); clip-path: inset(55% 0 0 0); }
+  50% { opacity: 0.85; transform: translate(-2px, -1px); clip-path: inset(10% 0 60% 0); }
+  100% { opacity: 0; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-slot-strip, .lk-split-a, .lk-split-b { transition: none !important; }
+  .lk-flap, .lk-drop, .lk-rotate-in, .lk-liquid, .lk-draw { animation: none !important; }
+  .lk-draw { stroke-dashoffset: 0; }
+  .lk-split-a, .lk-split-b { opacity: 1 !important; transform: none !important; }
+  .lk-shine::after, .lk-liquid::after, .lk-glitch::before, .lk-glitch::after { display: none; }
+}
+
 /* Scrollbar tipis gaya prototype */
 ::-webkit-scrollbar {
   width: 6px;

@@ -5,6 +5,7 @@ import { KeyRound, MapPin, Plus, Search, Store, UserCheck, UserPlus, Users, User
 import Link from "next/link";
 import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
+import { LetterDrop } from "@/components/linkas/TextFx";
 import { formatLastLogin, formatRp, initialsOf } from "@/lib/linkas/format";
 import type { DashboardReportResponse, OutletDto, UserListItemDto } from "@/types/api";
 
@@ -175,7 +176,7 @@ export default function OwnerGeraiPenjagaPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gerai & Penjaga</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><LetterDrop text="Gerai & Penjaga" /></h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Tambah gerai baru, buat akun penjaga kasir, serta aktifkan atau nonaktifkan akses penjaga kapan saja.
           </p>
@@ -205,7 +206,7 @@ export default function OwnerGeraiPenjagaPage() {
           { label: "Total Gerai", value: outlets.length, sub: `${activeOutlets} gerai beroperasi aktif`, subCls: "text-emerald-600 dark:text-emerald-400", Icon: Store, iconCls: "bg-[#EBF4FC] text-[#00529C] dark:bg-[#00529C]/25 dark:text-[#60B2FF]", valCls: "text-slate-900 dark:text-white" },
           { label: "Penjaga Aktif", value: activeGuards, sub: "Dapat login & catat transaksi kasir", subCls: "text-slate-500 dark:text-slate-400", Icon: UserCheck, iconCls: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400", valCls: "text-[#15803D] dark:text-emerald-400" },
           { label: "Penjaga Nonaktif", value: inactiveGuards, sub: "Akses kasir dibekukan sementara", subCls: "text-slate-500 dark:text-slate-400", Icon: UserX, iconCls: "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400", valCls: "text-slate-900 dark:text-white" },
-        ].map((k) => (
+        ].map((k, ki) => (
           <article key={k.label} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#111827]">
             <div>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{k.label}</p>
@@ -213,7 +214,7 @@ export default function OwnerGeraiPenjagaPage() {
               <p className={`mt-0.5 text-[11px] ${k.subCls}`}>{k.sub}</p>
             </div>
             <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${k.iconCls}`}>
-              <k.Icon className="h-5 w-5" />
+              <k.Icon className="lk-rotate-in h-5 w-5" style={{ "--i": ki } as React.CSSProperties} />
             </span>
           </article>
         ))}

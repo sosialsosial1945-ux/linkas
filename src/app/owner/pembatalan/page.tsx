@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, CheckCircle2, Clock, ShieldAlert, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
+import { LetterDrop } from "@/components/linkas/TextFx";
 import { LinkasIllustration } from "@/components/linkas/LinkasBrand";
 import { CHANNEL_LABEL, PAYMENT_METHOD_LABEL, formatBusinessDate, formatRp, formatTxTitle, timeLabelWib } from "@/lib/linkas/format";
 import type { ListVoidRequestsResponse, VoidRequestDetailDto } from "@/types/api";
@@ -65,7 +66,7 @@ export default function OwnerPembatalanPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Transaksi Dibatalkan</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white"><LetterDrop text="Transaksi Dibatalkan" /></h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Verifikasi pengajuan transaksi dibatalkan dari kasir gerai. Setiap keputusan tersimpan permanen di arsip.
           </p>

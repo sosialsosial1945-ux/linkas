@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { GlitchText } from "@/components/linkas/TextFx";
 
 export interface ToastNotice {
   id: number;
@@ -102,7 +103,7 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
             {toast.tone === "info" && (
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             )}
-            <span className="min-w-0 flex-1 leading-snug">{toast.message}</span>
+            <span className="min-w-0 flex-1 leading-snug">{toast.tone === "error" ? <GlitchText text={toast.message} /> : toast.message}</span>
             <button
               type="button"
               onClick={onDismiss}

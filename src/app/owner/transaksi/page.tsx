@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Building2, Download, Eye, RotateCcw, Store } from "lucide-react";
 import { apiFetch, downloadCsvExport } from "@/lib/api/client";
 import { useOwnerContext } from "@/components/layout/OwnerContext";
+import { LetterDrop } from "@/components/linkas/TextFx";
 import { LinkasCalendarPopover } from "@/components/linkas/LinkasOwnerCharts";
 import { formatDateId, todayBusinessDate } from "@/lib/linkas/owner-range";
 import { LinkasIllustration } from "@/components/linkas/LinkasBrand";
@@ -205,7 +206,7 @@ function TransaksiPageInner() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {selectedOutletObj ? `Transaksi · ${selectedOutletObj.name}` : "Transaksi Seluruh Gerai"}
+            <LetterDrop text={selectedOutletObj ? `Transaksi · ${selectedOutletObj.name}` : "Transaksi Seluruh Gerai"} />
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Pilih gerai terlebih dahulu untuk memantau transaksi per lokasi, atau pilih Semua Gerai untuk tampilan keseluruhan.
