@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePastTop, type HeaderPin } from "@/components/linkas/ScrollEffects";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -162,6 +163,12 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
 
   const openReceipt = useCallback((tx: TransactionDto, notes?: VoidNoteMap) => setReceipt({ tx, notes }), []);
 
+  // Header sticky: transparan di posisi awal, tembus pandang saat mulai digulir,
+  // solid + ringkasan setelah halaman melaporkan kartu saldo terlewati (IntersectionObserver).
+  const [headerPin, setHeaderPin] = useState<HeaderPin | null>(null);
+  const [topSentinelRef, scrolled] = usePastTop(0);
+  const headerSolid = headerPin ? headerPin.solid : scrolled;
+
   const ctxValue = useMemo<OwnerContextValue | null>(
     () =>
       user
@@ -178,9 +185,10 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
             setDateRange,
             notify,
             openReceipt,
+            setHeaderPin,
           }
         : null,
-    [dateRange, notify, openReceipt, outlets, pendingVoids, products, refreshOutlets, refreshPendingVoids, selectedDate, user]
+    [dateRange, notify, openReceipt, outlets, pendingVoids, products, refreshOutlets, refreshPendingVoids, selectedDate, user, setHeaderPin]
   );
 
   if (loading) {
@@ -337,7 +345,16 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200/70 bg-white/75 px-4 backdrop-blur-xl sm:px-6 lg:px-8 dark:border-white/8 dark:bg-[#0B1528]/78">
+          <div ref={topSentinelRef} aria-hidden="true" className="h-px -mb-px" />
+          <header
+            className={`sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b px-4 sm:px-6 lg:px-8 transition-[background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none ${
+              headerSolid
+                ? "border-slate-200/80 bg-white shadow-[0_1px_10px_-2px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-[#0B1528]"
+                : scrolled
+                  ? "border-transparent bg-white/70 backdrop-blur-xl dark:bg-[#0B1528]/70"
+                  : "border-transparent bg-transparent"
+            }`}
+          >
             <div className="flex min-w-0 max-w-md flex-1 items-center gap-3">
               <button
                 type="button"
@@ -361,6 +378,17 @@ export function OwnerShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+              {headerPin?.summaryValue && (
+                <div
+                  aria-hidden={!headerSolid}
+                  className={`hidden min-w-[132px] text-right leading-tight transition-opacity duration-200 ease-out motion-reduce:transition-none md:block ${
+                    headerSolid ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">{headerPin.summaryLabel}</p>
+                  <p className="font-mono text-sm font-bold text-[#15803D] tabular-nums dark:text-emerald-400">{headerPin.summaryValue}</p>
+                </div>
+              )}
               <Link
                 href="/owner/pembatalan"
                 aria-label="Notifikasi transaksi dibatalkan"

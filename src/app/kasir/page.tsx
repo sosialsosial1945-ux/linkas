@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useKasirContext } from "@/components/layout/KasirContext";
 import { LinkasIllustration } from "@/components/linkas/LinkasBrand";
 import { mascotForProduct } from "@/lib/mascots";
+import { ParallaxDecor, useHeaderPinSentinel, usePastTop } from "@/components/linkas/ScrollEffects";
 import {
   PAYMENT_METHOD_LABEL,
   CHANNEL_LABEL,
@@ -25,7 +26,7 @@ import {
 
 /** SCR-02 Beranda kasir — port tab "kasir" prototype RapiUI. */
 export default function KasirHomePage() {
-  const { products, summary, transactions, openTxSheet, openReceipt } = useKasirContext();
+  const { products, summary, transactions, openTxSheet, openReceipt, setHeaderPin } = useKasirContext();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -53,10 +54,15 @@ export default function KasirHomePage() {
     [lastTemplate, products]
   );
 
+  // Header sticky jadi solid + menampilkan keuntungan setelah kartu saldo terlewati.
+  const heroSentinelRef = useHeaderPinSentinel(setHeaderPin, "Keuntungan", formatRp(todayNetProfit), 64);
+  const [recentStickyRef, recentStuck] = usePastTop(64);
+
   return (
     <>
       {/* Kartu ringkasan gradien BRI */}
-      <section className="linkas-hero-bri-card space-y-3.5 rounded-2xl border border-[#3898F0]/30 p-4 text-white shadow-[0_16px_34px_-12px_rgba(0,82,156,0.52)]">
+      <section className="linkas-hero-bri-card relative isolate space-y-3.5 overflow-hidden rounded-2xl border border-[#3898F0]/30 p-4 text-white shadow-[0_16px_34px_-12px_rgba(0,82,156,0.52)]">
+        <ParallaxDecor />
         <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
           <div>
             <p className="text-[11px] font-medium text-sky-100/85">Keuntungan bersih hari ini</p>
@@ -88,6 +94,7 @@ export default function KasirHomePage() {
           </div>
         </div>
       </section>
+      <div ref={heroSentinelRef} aria-hidden="true" className="my-0! h-0" />
 
       {/* Ulangi transaksi terakhir */}
       {lastTemplate && lastProduct && (
@@ -164,9 +171,16 @@ export default function KasirHomePage() {
         </div>
       </section>
 
-      {/* 3 catatan terbaru */}
+      {/* 3 catatan terbaru — judul menempel tepat di bawah header saat list digulir */}
+      <div ref={recentStickyRef} aria-hidden="true" className="my-0! h-0" />
       <section className="space-y-2.5 pt-1">
-        <div className="flex items-baseline justify-between">
+        <div
+          className={`sticky top-[calc(60px+env(safe-area-inset-top))] z-20 -mx-4 flex items-baseline justify-between px-4 py-2 transition-[background-color,box-shadow] duration-200 ease-out motion-reduce:transition-none sm:top-0 ${
+            recentStuck
+              ? "bg-[#eaf2fd]/95 shadow-[0_1px_0_rgba(15,23,42,0.06)] backdrop-blur-md dark:bg-[#081222]/95"
+              : "bg-transparent"
+          }`}
+        >
           <h2 className="font-display text-sm font-bold text-[#14253B] dark:text-white">Catatan terbaru</h2>
           <Link
             href="/kasir/riwayat"

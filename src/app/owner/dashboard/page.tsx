@@ -9,6 +9,7 @@ import { LinkasCalendarPopover, LinkasDonutRing, LinkasProfitTrendChart } from "
 import { formatRp, formatTxTitle, timeLabelWib, TX_STATUS_LABEL } from "@/lib/linkas/format";
 import { DATE_RANGE_OPTIONS, buildTrendPoints, rangeDates, rangeTitle, formatDateId } from "@/lib/linkas/owner-range";
 import { useColorScheme } from "@/lib/linkas/theme";
+import { ParallaxDecor, Reveal, useHeaderPinSentinel, usePastTop } from "@/components/linkas/ScrollEffects";
 import type { AiInsightsResponse, DashboardReportResponse, ListTransactionsResponse, TransactionDto } from "@/types/api";
 
 function providerInitials(provider: string): string {
@@ -23,7 +24,8 @@ type ChannelMixTab = "Semua" | "Bank" | "E-Wallet";
 
 /** SCR-06 Ringkasan Owner — port 1:1 halaman "Ringkasan" prototype RapiUI, data dari /reports/dashboard. */
 export default function OwnerDashboardPage() {
-  const { outlets, selectedDate, setSelectedDate, dateRange, setDateRange, notify, openReceipt } = useOwnerContext();
+  const { outlets, selectedDate, setSelectedDate, dateRange, setDateRange, notify, openReceipt, setHeaderPin } = useOwnerContext();
+  const [filterStickyRef, filterStuck] = usePastTop(64);
   const { isDark } = useColorScheme();
   const router = useRouter();
 
@@ -124,9 +126,19 @@ export default function OwnerDashboardPage() {
   };
   const outletName = dashOutletId === "ALL" ? null : outlets.find((o) => o.id === dashOutletId)?.name;
 
+  const heroSentinelRef = useHeaderPinSentinel(setHeaderPin, "Keuntungan bersih", formatRp(kpi?.netBusinessProfit ?? 0), 64);
+
   return (
     <div className={`space-y-6 transition-opacity ${loading ? "opacity-70" : ""}`}>
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+      <div ref={filterStickyRef} aria-hidden="true" className="my-0! h-0" />
+      {/* Judul + bar filter: menempel di bawah header (desktop) agar filter selalu terjangkau */}
+      <div
+        className={`flex flex-col justify-between gap-4 md:flex-row md:items-center lg:sticky lg:top-16 lg:z-20 lg:-mx-8 lg:-mt-3 lg:mb-3 lg:border-b lg:px-8 lg:py-3 lg:transition-[background-color,border-color,box-shadow] lg:duration-200 lg:ease-out motion-reduce:transition-none ${
+          filterStuck
+            ? "lg:border-slate-200/80 lg:bg-white/95 lg:shadow-[0_6px_16px_-10px_rgba(15,23,42,0.18)] lg:backdrop-blur-xl dark:lg:border-white/10 dark:lg:bg-[#0B1528]/95"
+            : "lg:border-transparent lg:bg-transparent"
+        }`}
+      >
         <div className="flex items-center gap-3">
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Ringkasan</h1>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
@@ -211,7 +223,8 @@ export default function OwnerDashboardPage() {
           </div>
         </article>
 
-        <article className="linkas-hero-bri-card flex flex-col justify-between gap-3.5 rounded-2xl border border-[#3898F0]/30 p-5 text-white shadow-[0_18px_38px_-14px_rgba(0,82,156,0.52)]">
+        <article className="linkas-hero-bri-card relative isolate flex flex-col justify-between gap-3.5 overflow-hidden rounded-2xl border border-[#3898F0]/30 p-5 text-white shadow-[0_18px_38px_-14px_rgba(0,82,156,0.52)]">
+          <ParallaxDecor />
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold text-sky-100/90">Keuntungan Bersih & Perputaran</h2>
             <Link href="/owner/pengaturan" className="cursor-pointer text-xs font-semibold text-sky-100 hover:text-white hover:underline">
@@ -297,11 +310,12 @@ export default function OwnerDashboardPage() {
           </div>
         </article>
       </section>
+      <div ref={heroSentinelRef} aria-hidden="true" className="my-0! h-0" />
 
       {/* Transaksi terbaru + grafik tren */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      <Reveal as="section" className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="flex flex-col rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.14)] backdrop-blur-xl xl:col-span-5 dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 dark:border-white/8">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 max-lg:sticky max-lg:top-16 max-lg:z-10 max-lg:-mx-5 max-lg:-mt-5 max-lg:rounded-t-2xl max-lg:bg-white/95 max-lg:px-5 max-lg:pt-5 max-lg:backdrop-blur-md dark:border-white/8 dark:max-lg:bg-[#0E192D]/95">
             <div className="flex items-center gap-2">
               <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white">Transaksi Terbaru</h2>
               <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
@@ -382,10 +396,10 @@ export default function OwnerDashboardPage() {
 
           <LinkasProfitTrendChart data={trendPoints} />
         </div>
-      </section>
+      </Reveal>
 
       {/* Rincian bank & e-wallet + performa gerai */}
-      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      <Reveal as="section" className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="space-y-4 rounded-2xl border border-white/90 bg-white/85 p-5 shadow-[0_10px_30px_-14px_rgba(0,82,156,0.14)] backdrop-blur-xl xl:col-span-5 dark:border-white/10 dark:bg-[#0E192D]/82 dark:shadow-none">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -502,7 +516,7 @@ export default function OwnerDashboardPage() {
             </table>
           </div>
         </div>
-      </section>
+      </Reveal>
     </div>
   );
 }

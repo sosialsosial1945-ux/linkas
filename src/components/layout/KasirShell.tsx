@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
+import { usePastTop, type HeaderPin } from "@/components/linkas/ScrollEffects";
 import Image from "next/image";
 import {
   Camera,
@@ -657,6 +658,11 @@ export function KasirShell({ children }: KasirShellProps) {
     [receivables]
   );
 
+  // Header sticky (lihat OwnerShell): transparan → tembus pandang → solid + ringkasan.
+  const [headerPin, setHeaderPin] = useState<HeaderPin | null>(null);
+  const [topSentinelRef, scrolled] = usePastTop(0);
+  const headerSolid = headerPin ? headerPin.solid : scrolled;
+
   const ctxValue = useMemo<KasirContextValue | null>(
     () =>
       user && outlet
@@ -682,9 +688,11 @@ export function KasirShell({ children }: KasirShellProps) {
             addExpense,
             addReceivable,
             payReceivable,
+            setHeaderPin,
           }
         : null,
     [
+      setHeaderPin,
       addExpense,
       addReceivable,
       createTransaction,
@@ -824,9 +832,18 @@ export function KasirShell({ children }: KasirShellProps) {
     <KasirContext.Provider value={ctxValue}>
       <div className="linkas-mobile-backdrop flex min-h-screen justify-center text-[#14253B] dark:text-slate-100 sm:px-4 sm:py-6">
         {/* Kontainer aplikasi kasir ala HP */}
-        <div className="linkas-kasir-surface relative flex min-h-screen w-full flex-col overflow-hidden sm:min-h-[820px] sm:max-h-[880px] sm:max-w-[430px] sm:rounded-[30px] sm:border sm:border-white/75 sm:shadow-[0_24px_60px_-15px_rgba(0,82,156,0.24)] sm:dark:border-white/12 dark:sm:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)]">
-          {/* Header kompak */}
-          <header className="flex h-15 shrink-0 items-center justify-between gap-2.5 border-b border-white/75 bg-white/80 px-4 backdrop-blur-xl dark:border-white/10 dark:bg-[#0D1A2F]/82">
+        <div className="linkas-kasir-surface relative flex min-h-screen w-full flex-col overflow-clip sm:min-h-[820px] sm:max-h-[880px] sm:max-w-[430px] sm:rounded-[30px] sm:border sm:border-white/75 sm:shadow-[0_24px_60px_-15px_rgba(0,82,156,0.24)] sm:dark:border-white/12 dark:sm:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)]">
+          <div ref={topSentinelRef} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 h-px w-px" />
+          {/* Header kompak: sticky di HP (window scroll), tetap di atas bingkai di desktop */}
+          <header
+            className={`sticky top-0 z-30 flex h-[calc(60px+env(safe-area-inset-top))] shrink-0 items-center justify-between gap-2.5 border-b px-4 pt-[env(safe-area-inset-top)] sm:h-15 sm:pt-0 transition-[background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none ${
+              headerSolid
+                ? "border-slate-200/80 bg-white shadow-[0_1px_10px_-2px_rgba(15,23,42,0.1)] dark:border-white/10 dark:bg-[#0D1A2F]"
+                : scrolled
+                  ? "border-transparent bg-white/70 backdrop-blur-xl dark:bg-[#0D1A2F]/70"
+                  : "border-transparent bg-transparent"
+            }`}
+          >
             <div className="flex min-w-0 items-center gap-2.5">
               <LinkasBrandLogo variant="icon" size="sm" priority />
               <div className="min-w-0">
@@ -854,6 +871,17 @@ export function KasirShell({ children }: KasirShellProps) {
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              {headerPin?.summaryValue && (
+                <div
+                  aria-hidden={!headerSolid}
+                  className={`mr-1 hidden w-[84px] shrink-0 text-right leading-tight transition-opacity duration-200 ease-out motion-reduce:transition-none min-[360px]:block ${
+                    headerSolid ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  <p className="truncate text-[10px] whitespace-nowrap text-slate-500 dark:text-slate-400">{headerPin.summaryLabel}</p>
+                  <p className="truncate font-mono text-xs font-bold text-[#15803D] tabular-nums dark:text-emerald-400">{headerPin.summaryValue}</p>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={toggleTheme}

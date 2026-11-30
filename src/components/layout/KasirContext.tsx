@@ -13,6 +13,7 @@ import type {
   TxChannel,
 } from "@/types/api";
 import type { VoidNoteMap } from "@/components/linkas/LinkasReceiptModal";
+import type { HeaderPin } from "@/components/linkas/ScrollEffects";
 
 export interface TxSheetPreset {
   productId?: string;
@@ -57,6 +58,8 @@ export interface KasirContextValue {
   refreshing: boolean;
   refresh: () => Promise<void>;
   notify: (message: string, tone?: "success" | "error" | "info") => void;
+  /** Status header sticky (solid + ringkasan) yang didaftarkan halaman; null = bawaan shell. */
+  setHeaderPin: (pin: HeaderPin | null) => void;
 
   openTxSheet: (preset?: TxSheetPreset) => void;
   openReceipt: (tx: TransactionDto) => void;

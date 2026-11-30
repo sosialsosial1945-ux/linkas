@@ -590,6 +590,27 @@ dialog.lk-dialog::backdrop {
   }
 }
 
+/* Fade-in section di bawah lipatan (ScrollEffects.Reveal), sekali saja */
+.lk-reveal {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+.lk-reveal.lk-reveal-in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 250ms ease-out,
+    transform 250ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-reveal,
+  .lk-reveal.lk-reveal-in {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 /* Scrollbar tipis gaya prototype */
 ::-webkit-scrollbar {
   width: 6px;

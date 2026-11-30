@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import type { AuthUser, OutletDto, ProductDto, TransactionDto } from "@/types/api";
 import type { DateRangeKey } from "@/lib/linkas/owner-range";
 import type { VoidNoteMap } from "@/components/linkas/LinkasReceiptModal";
+import type { HeaderPin } from "@/components/linkas/ScrollEffects";
 
 export interface OwnerContextValue {
   user: AuthUser;
@@ -20,6 +21,8 @@ export interface OwnerContextValue {
   notify: (message: string, tone?: "success" | "error" | "info") => void;
   /** Buka struk digital; `notes` opsional berisi alasan batal & catatan Owner per transaksi. */
   openReceipt: (tx: TransactionDto, notes?: VoidNoteMap) => void;
+  /** Status header sticky (solid + ringkasan) yang didaftarkan halaman; null = bawaan shell. */
+  setHeaderPin: (pin: HeaderPin | null) => void;
 }
 
 export const OwnerContext = createContext<OwnerContextValue | null>(null);
