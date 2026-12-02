@@ -12,7 +12,10 @@ ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+# Fake Code: pastikan tidak ada source map yang ikut ke image/diserve publik
+RUN npm run build \
+  && find .next/static .next/standalone public -name '*.map' -type f -delete \
+  && node scripts/check-no-public-sourcemaps.mjs .next/static public
 
 FROM node:22-alpine AS runner
 WORKDIR /app
