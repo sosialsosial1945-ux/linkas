@@ -10,6 +10,7 @@ use crate::domain::lifecycle::{
     transition_request_void,
 };
 use crate::error::{ApiSuccess, AppError};
+use crate::reliability::rate_limit::WRITE_POLICY;
 use crate::routes::transactions::PageMeta;
 use crate::state::AppState;
 
@@ -149,6 +150,10 @@ pub async fn request_void_handler(
     Path(tx_id): Path<Uuid>,
     Json(payload): Json<RequestVoidPayload>,
 ) -> Result<Json<ApiSuccess<RequestVoidResponse>>, AppError> {
+    // Rate limit endpoint sensitif (uang/akun): 429 bila kuota habis
+    state
+        .rate_limiter
+        .enforce(WRITE_POLICY, &user.id.to_string())?;
     let reason = payload.reason.trim().to_string();
     if reason.chars().count() > 300 {
         return Err(AppError::validation(
@@ -264,6 +269,10 @@ pub async fn decide_void_handler(
     Path(void_id): Path<Uuid>,
     Json(payload): Json<VoidDecisionPayload>,
 ) -> Result<Json<ApiSuccess<VoidDecisionResponse>>, AppError> {
+    // Rate limit endpoint sensitif (uang/akun): 429 bila kuota habis
+    state
+        .rate_limiter
+        .enforce(WRITE_POLICY, &owner.id.to_string())?;
     let owner_note = payload
         .owner_note
         .map(|s| s.trim().to_string())

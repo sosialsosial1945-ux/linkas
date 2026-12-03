@@ -10,6 +10,7 @@ use crate::auth::password::hash_secret;
 use crate::domain::auth::{is_valid_secret_for_role, is_valid_user_code, normalize_user_code};
 use crate::domain::lifecycle::UserRole;
 use crate::error::{ApiSuccess, AppError};
+use crate::reliability::rate_limit::ACCOUNT_ADMIN_POLICY;
 use crate::state::AppState;
 
 /// DTO user untuk Owner — TIDAK PERNAH menyertakan `password_hash` (UU PDP & OWASP).
@@ -111,6 +112,10 @@ pub async fn create_user_handler(
     OwnerUser(owner): OwnerUser,
     Json(payload): Json<CreateUserRequest>,
 ) -> Result<(StatusCode, Json<ApiSuccess<UserListItemDto>>), AppError> {
+    // Rate limit endpoint sensitif (uang/akun): 429 bila kuota habis
+    state
+        .rate_limiter
+        .enforce(ACCOUNT_ADMIN_POLICY, &owner.id.to_string())?;
     let user_code = normalize_user_code(&payload.user_code);
     let name = payload.name.trim().to_string();
 
@@ -232,6 +237,10 @@ pub async fn update_user_handler(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateUserRequest>,
 ) -> Result<Json<ApiSuccess<UserListItemDto>>, AppError> {
+    // Rate limit endpoint sensitif (uang/akun): 429 bila kuota habis
+    state
+        .rate_limiter
+        .enforce(ACCOUNT_ADMIN_POLICY, &owner.id.to_string())?;
     let pool = state.require_db()?;
     let mut tx = pool.begin().await?;
 
@@ -398,6 +407,10 @@ pub async fn deactivate_user_handler(
     OwnerUser(owner): OwnerUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<ApiSuccess<DeactivateUserResponse>>, AppError> {
+    // Rate limit endpoint sensitif (uang/akun): 429 bila kuota habis
+    state
+        .rate_limiter
+        .enforce(ACCOUNT_ADMIN_POLICY, &owner.id.to_string())?;
     if id == owner.id {
         return Err(AppError::validation(
             "Anda tidak dapat menonaktifkan akun Owner yang sedang digunakan.",
