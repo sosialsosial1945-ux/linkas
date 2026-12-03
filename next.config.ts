@@ -49,6 +49,14 @@ const nextConfig: NextConfig = {
   // lalu output standalone bersarang salah path dan build gagal.
   outputFileTracingRoot: path.join(__dirname),
   poweredByHeader: false,
+  // Fake Code (level cepat): source map browser TIDAK pernah diserve publik di
+  // production, jadi bundle tidak bisa dibalik ke sumber asli lewat DevTools.
+  // Next 15 selalu minify + mangle bundle production (SWC); dev tidak tersentuh.
+  productionBrowserSourceMaps: false,
+  compiler: {
+    // Buang console.log/info/debug dari bundle production (error & warn tetap).
+    removeConsole: isProd ? { exclude: ["error", "warn"] } : false,
+  },
   serverExternalPackages: [
     "pino",
     "ioredis",

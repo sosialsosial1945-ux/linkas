@@ -71,6 +71,9 @@ jobs:
           DATABASE_URL: "postgresql://linkkas:ci@127.0.0.1:5432/linkkas"
           SESSION_SECRET: "ci-placeholder-secret-at-least-32-characters-long"
 
+      - name: No public source maps in production bundle
+        run: npm run check:sourcemaps
+
   rust-backend:
     name: Rust API Check, Clippy & Unit Tests
     runs-on: ubuntu-latest
