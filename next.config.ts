@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -120,4 +121,40 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Sentry (paket gratis): hanya dipakai untuk error browser + unggah source map
+ * PRIVAT. Source map dibuat sebagai `hidden-source-map` (tanpa komentar
+ * `sourceMappingURL`), diunggah ke Sentry, lalu DIHAPUS dari `.next/static`
+ * sehingga tidak pernah diserve publik. Tanpa `SENTRY_AUTH_TOKEN` saat build,
+ * source map tidak dibuat sama sekali. Server tetap memakai `@sentry/node`
+ * (lihat `src/lib/observability/sentry.ts`), jadi auto-instrument server dimatikan.
+ */
+const sentryUploadEnabled = Boolean(
+  process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+);
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  telemetry: false,
+  release: { name: appVersion },
+  sourcemaps: {
+    disable: !sentryUploadEnabled,
+    deleteSourcemapsAfterUpload: true,
+  },
+  widenClientFileUpload: false,
+  buildTimeInstrumentation: false,
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
+  },
+  webpack: {
+    autoInstrumentServerFunctions: false,
+    autoInstrumentMiddleware: false,
+    autoInstrumentAppDirectory: false,
+  },
+});
