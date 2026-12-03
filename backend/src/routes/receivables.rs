@@ -13,6 +13,7 @@ use crate::domain::lifecycle::{
 use crate::domain::money::{MAX_PRINCIPAL_RP, MIN_PRINCIPAL_RP};
 use crate::domain::time::business_date_wib;
 use crate::error::{ApiSuccess, AppError};
+use crate::reliability::rate_limit::WRITE_POLICY;
 use crate::state::AppState;
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -214,6 +215,10 @@ pub async fn create_receivable_handler(
     user: AuthUser,
     Json(payload): Json<CreateReceivableRequest>,
 ) -> Result<(StatusCode, Json<ApiSuccess<ReceivableDto>>), AppError> {
+    // Rate limit endpoint sensitif (uang/akun): 429 bila kuota habis
+    state
+        .rate_limiter
+        .enforce(WRITE_POLICY, &user.id.to_string())?;
     let outlet_id = match user.role {
         UserRole::Staff => user.outlet_id.ok_or(AppError::Forbidden)?,
         UserRole::Owner => payload.outlet_id.ok_or_else(|| {
@@ -314,6 +319,10 @@ pub async fn record_receivable_payment_handler(
     Path(id): Path<Uuid>,
     Json(payload): Json<RecordPaymentRequest>,
 ) -> Result<Json<ApiSuccess<ReceivableDto>>, AppError> {
+    // Rate limit endpoint sensitif (uang/akun): 429 bila kuota habis
+    state
+        .rate_limiter
+        .enforce(WRITE_POLICY, &user.id.to_string())?;
     let method = payload.payment_method.trim().to_ascii_uppercase();
     if !matches!(method.as_str(), "CASH" | "TRANSFER" | "QRIS") {
         return Err(AppError::validation(
@@ -425,6 +434,10 @@ pub async fn write_off_receivable_handler(
     Path(id): Path<Uuid>,
     Json(payload): Json<WriteOffRequest>,
 ) -> Result<Json<ApiSuccess<ReceivableDto>>, AppError> {
+    // Rate limit endpoint sensitif (uang/akun): 429 bila kuota habis
+    state
+        .rate_limiter
+        .enforce(WRITE_POLICY, &owner.id.to_string())?;
     let reason = payload.reason.trim().to_string();
     if reason.chars().count() < 5 {
         return Err(AppError::validation(

@@ -27,6 +27,13 @@ pub const AI_EXPORT_POLICY: RateLimitPolicy = RateLimitPolicy {
     window: Duration::from_secs(60),
 };
 
+/// Kelola akun pegawai (buat/ubah PIN/nonaktifkan) — jarang, jadi batas ketat.
+pub const ACCOUNT_ADMIN_POLICY: RateLimitPolicy = RateLimitPolicy {
+    route: "owner.account_admin",
+    limit: 20,
+    window: Duration::from_secs(60),
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RateLimitDecision {
     pub allowed: bool,
@@ -62,6 +69,22 @@ impl SlidingWindowRateLimiter {
 
     pub fn check(&self, policy: RateLimitPolicy, identifier: &str) -> RateLimitDecision {
         self.check_at(policy, identifier, Instant::now())
+    }
+
+    /// Cek kuota lalu ubah jadi `AppError::RateLimited` (HTTP 429 + Retry-After).
+    pub fn enforce(
+        &self,
+        policy: RateLimitPolicy,
+        identifier: &str,
+    ) -> Result<(), crate::error::AppError> {
+        let rl = self.check(policy, identifier);
+        if rl.allowed {
+            Ok(())
+        } else {
+            Err(crate::error::AppError::RateLimited {
+                retry_after_secs: rl.retry_after_secs,
+            })
+        }
     }
 
     pub fn check_at(
@@ -161,5 +184,21 @@ mod tests {
             assert!(d.allowed);
         }
         assert!(limiter.bucket_count() <= 5);
+    }
+
+    #[test]
+    fn account_admin_enforce_returns_rate_limited_after_20_requests() {
+        let limiter = SlidingWindowRateLimiter::default();
+        for _ in 0..20 {
+            assert!(limiter.enforce(ACCOUNT_ADMIN_POLICY, "owner-1").is_ok());
+        }
+        match limiter.enforce(ACCOUNT_ADMIN_POLICY, "owner-1") {
+            Err(crate::error::AppError::RateLimited { retry_after_secs }) => {
+                assert!(retry_after_secs > 0)
+            }
+            _ => panic!("permintaan ke-21 harus kena 429"),
+        }
+        // Kuota per kebijakan terpisah: write uang tidak ikut terblokir
+        assert!(limiter.enforce(WRITE_POLICY, "owner-1").is_ok());
     }
 }
