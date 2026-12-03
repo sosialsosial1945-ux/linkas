@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Multi-stage hardened Dockerfile untuk produksi Next.js standalone (docs/09 bagian 1.2)
 FROM node:22-alpine AS deps
 WORKDIR /app
@@ -10,10 +11,21 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Versi build (SHA commit dari CI) untuk deteksi update PWA di klien
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
+# Sentry (opsional, paket gratis). DSN & org/project bukan rahasia; token unggah
+# source map dikirim sebagai BuildKit secret supaya tidak tertinggal di layer image.
+ARG NEXT_PUBLIC_SENTRY_DSN=""
+ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT="production"
+ARG SENTRY_ORG=""
+ARG SENTRY_PROJECT=""
+ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN \
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT=$NEXT_PUBLIC_SENTRY_ENVIRONMENT \
+    SENTRY_ORG=$SENTRY_ORG \
+    SENTRY_PROJECT=$SENTRY_PROJECT
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Fake Code: pastikan tidak ada source map yang ikut ke image/diserve publik
-RUN npm run build \
+RUN --mount=type=secret,id=sentry_auth_token,required=false \
+  SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" npm run build \
   && find .next/static .next/standalone public -name '*.map' -type f -delete \
   && node scripts/check-no-public-sourcemaps.mjs .next/static public
 
